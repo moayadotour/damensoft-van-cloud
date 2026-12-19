@@ -4,8 +4,35 @@ window.VanCloud = (function () {
   var VK = 'ds_van_id', QK = 'ds_sync_q_v3', PK = 'ds_admin_pin';
   if (!localStorage.getItem(PK)) localStorage.setItem(PK, '9999');
 
-  var sb = null, syncing = false;
-  function cli() { if (!sb && window.supabase) sb = window.supabase.createClient(URL, KEY); return sb; }
+  var syncing = false;
+  function cli() {
+    var hdrs = { 'apikey': KEY, 'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json' };
+    return {
+      from: function (tbl) {
+        var qs = [];
+        return {
+          select: function (cols) { qs.push('select=' + encodeURIComponent(cols || '*')); return this; },
+          order: function (col) { qs.push('order=' + encodeURIComponent(col) + '.asc'); return this; },
+          eq: function (col, val) { qs.push(encodeURIComponent(col) + '=eq.' + encodeURIComponent(val)); return this; },
+          in: function (col, vals) { qs.push(encodeURIComponent(col) + '=in.(' + vals.map(encodeURIComponent).join(',') + ')'); return this; },
+          then: function (resolve, reject) {
+            var u = URL + '/rest/v1/' + tbl + (qs.length ? '?' + qs.join('&') : '');
+            return fetch(u, { method: 'GET', headers: hdrs })
+              .then(function (r) { return r.ok ? r.json().then(function (d) { return { data: d, error: null }; }) : r.text().then(function (t) { return { data: null, error: t }; }); })
+              .catch(function (e) { return { data: null, error: e }; })
+              .then(resolve, reject);
+          },
+          upsert: function (rows) {
+            var u = URL + '/rest/v1/' + tbl;
+            var h = Object.assign({}, hdrs, { 'Prefer': 'resolution=merge-duplicates,return=minimal' });
+            return fetch(u, { method: 'POST', headers: h, body: JSON.stringify(rows) })
+              .then(function (r) { return r.ok ? { data: true, error: null } : r.text().then(function (t) { return { data: null, error: t }; }); })
+              .catch(function (e) { return { data: null, error: e }; });
+          }
+        };
+      }
+    };
+  }
   function van() { return localStorage.getItem(VK) || ''; }
   function isAdmin() { return van() === 'admin'; }
   function getQ() { try { return JSON.parse(localStorage.getItem(QK) || '[]'); } catch (e) { return []; } }
