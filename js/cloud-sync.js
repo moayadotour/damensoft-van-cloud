@@ -6,7 +6,7 @@ window.VanCloud = (function () {
 
   var syncing = false;
   function cli() {
-    var hdrs = { 'apikey': KEY, 'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json' };
+    var hdrs = { 'apikey': KEY, 'Content-Type': 'application/json' };
     return {
       from: function (tbl) {
         var qs = [];
