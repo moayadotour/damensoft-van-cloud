@@ -1,5 +1,5 @@
 window.VanCloud = (function () {
-  var URL = 'https://supabase.co';
+  var URL = 'https://pxvqahjtgnhvkxnxcqqr.supabase.co';
   var KEY = 'sb_publishable_Q_8NJDJxmhU7hkhatzVU9w_bIQVfUuQ';
   var VK = 'ds_van_id', QK = 'ds_sync_q_v3', PK = 'ds_admin_pin';
   if (!localStorage.getItem(PK)) localStorage.setItem(PK, '9999');
@@ -15,12 +15,14 @@ window.VanCloud = (function () {
           order: function (col) { qs.push('order=' + encodeURIComponent(col) + '.asc'); return this; },
           eq: function (col, val) { qs.push(encodeURIComponent(col) + '=eq.' + encodeURIComponent(val)); return this; },
           in: function (col, vals) { qs.push(encodeURIComponent(col) + '=in.(' + vals.map(encodeURIComponent).join(',') + ')'); return this; },
-          then: function (resolve, reject) {
+          exec: function () {
             var u = URL + '/rest/v1/' + tbl + (qs.length ? '?' + qs.join('&') : '');
             return fetch(u, { method: 'GET', headers: hdrs })
               .then(function (r) { return r.ok ? r.json().then(function (d) { return { data: d, error: null }; }) : r.text().then(function (t) { return { data: null, error: t }; }); })
-              .catch(function (e) { return { data: null, error: e }; })
-              .then(resolve, reject);
+              .catch(function (e) { return { data: null, error: e }; });
+          },
+          then: function (resolve, reject) {
+            return this.exec().then(resolve, reject);
           },
           upsert: function (rows) {
             var u = URL + '/rest/v1/' + tbl;
