@@ -255,7 +255,12 @@ if (!db.settings.homeButtons.some(x => x.id === 'rep_supp')) db.settings.homeBut
     (db.expenses || []).forEach(e => { if (e.currency === 'SYP') liveSypOut += Number(e.amountSyp || Math.round(Number(e.amountUsd || 0) * rate)); else liveUsdOut += Number(e.amountUsd || 0); });
     const liveNetSyp = liveSypIn - liveSypOut, liveNetUsd = liveUsdIn - liveUsdOut;
 
-    const allBtns = getHomeButtonsConfig(db).filter(b => b.visible !== false);
+    const _isAdmHome = (localStorage.getItem('ds_van_id') === 'admin');
+    let _rawBtns = getHomeButtonsConfig(db).filter(b => b.visible !== false);
+    if (_isAdmHome && !_rawBtns.some(x => x.id === 'rep_admin_all')) {
+      _rawBtns.unshift({ id: 'rep_admin_all', group: 'rep', title: '👑 مراقبة السيارات', bgLight: '#f3e8ff', color: '#7e22ce', ic: 'icChart', visible: true });
+    }
+    const allBtns = _isAdmHome ? _rawBtns : _rawBtns.filter(b => !['adm_items','adm_supps','adm_sys','rep_admin_all'].includes(b.id));
     const folders = [
       { title: 'العمليات اليومية', accent: '#0284c7', grad: 'linear-gradient(145deg,#fff,#e0f2fe)', sh: 'rgba(2,132,199,0.25)', items: allBtns.filter(b => b.group === 'ops') },
       { title: 'الكشوفات والتقارير', accent: '#16a34a', grad: 'linear-gradient(145deg,#fff,#dcfce7)', sh: 'rgba(22,163,74,0.25)', items: allBtns.filter(b => b.group === 'rep') },
