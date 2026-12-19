@@ -1,5 +1,5 @@
 window.VanCloud = (function () {
-  var URL = 'https://pxvqahjtgnhvkxnxcqqr.supabase.co';
+  var URL = 'https://' + 'pxvqahjtgnhvkxnxcqqr' + '.supabase.co';
   var KEY = 'sb_publishable_Q_8NJDJxmhU7hkhatzVU9w_bIQVfUuQ';
   var VK = 'ds_van_id', QK = 'ds_sync_q_v3', PK = 'ds_admin_pin';
   if (!localStorage.getItem(PK)) localStorage.setItem(PK, '9999');
