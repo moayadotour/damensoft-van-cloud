@@ -256,7 +256,7 @@ if (!db.settings.homeButtons.some(x => x.id === 'rep_supp')) db.settings.homeBut
     const liveNetSyp = liveSypIn - liveSypOut, liveNetUsd = liveUsdIn - liveUsdOut;
 
     const _isAdmHome = (localStorage.getItem('ds_van_id') === 'admin');
-    let _rawBtns = getHomeButtonsConfig(db).filter(b => b.visible !== false);
+    let _rawBtns = getHomeButtonsConfig(db).filter(b => _isAdmHome || b.visible !== false);
     if (_isAdmHome && !_rawBtns.some(x => x.id === 'rep_admin_all')) {
       _rawBtns.unshift({ id: 'rep_admin_all', group: 'rep', title: '👑 مراقبة السيارات', bgLight: '#f3e8ff', color: '#7e22ce', ic: 'icChart', visible: true });
     }
