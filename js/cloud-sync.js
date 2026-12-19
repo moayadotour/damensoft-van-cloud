@@ -292,6 +292,12 @@ enq('suppliers', { id: sid, van_id: vid, name: s.name, phone: s.phone || '', cur
 } catch (e) { console.error(e); }
 last = now;
 };
+if (!isAdmin() && Array.isArray(db.settings.homeButtons)) {
+  db.settings.homeButtons.forEach(function (b) {
+    if (b.id === 'adm_items' || b.id === 'adm_supps' || b.id === 'adm_sys' || b.id === 'rep_admin_all') b.visible = false;
+  });
+  if (typeof renderHome === 'function') renderHome();
+}
 var origRun = window.runVanAction;
 window.runVanAction = function (id) {
 if (id === 'rep_admin_all') {
@@ -299,8 +305,8 @@ if (!isAdmin()) { alert('👑 هذه الشاشة مخصصة للمدير فقط
 openAdminDashboard();
 return;
 }
-if ((id === 'adm_items' || id === 'adm_supps') && !isAdmin()) {
-alert('👑 تعريف وتعديل المواد والموردين مخصص للمدير فقط!');
+if ((id === 'adm_items' || id === 'adm_supps' || id === 'adm_sys') && !isAdmin()) {
+alert('👑 هذه الصلاحية مخصصة للمدير فقط!');
 return;
 }
 if (typeof origRun === 'function') origRun.apply(this, arguments);
