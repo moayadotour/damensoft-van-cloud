@@ -75,6 +75,18 @@ window.VanCloud = (function () {
     try {
       var timeoutP = new Promise(function (_, rej) { setTimeout(function () { rej(new Error('انتهت مهلة الاتصال (الإنترنت بطيء)')); }, 12000); });
       await Promise.race([timeoutP, (async function () {
+        if (manual && isAdmin()) {
+          var locDb = VanDB.load();
+          var allItems = (locDb.items || []).map(function (it) { return { id: Number(it.id), code: it.code || '', name: it.name, currency: it.currency || 'SYP', units: it.units || [] }; });
+          var allCusts = (locDb.customers || []).filter(function (cu) { return Number(cu.id) > 1; }).map(function (cu) {
+            var cid = cu.cloudId || ('adminC' + cu.id + '_' + Date.now());
+            cu.cloudId = cid;
+            return { id: cid, van_id: cu.vanId || 'admin', name: cu.rawName || cu.name.replace(/\s*\[.*?\]\s*$/, ''), phone: cu.phone || '', currency: cu.currency || 'SYP', balance: Number(cu.balance || 0) };
+          });
+          localStorage.setItem('ds_van_data_v1', JSON.stringify(locDb));
+          if (allItems.length) await c.from('items').upsert(allItems);
+          if (allCusts.length) await c.from('customers').upsert(allCusts);
+        }
         var q = getQ();
         if (q.length > 0) {
           var groups = {};
@@ -128,7 +140,7 @@ window.VanCloud = (function () {
         }
       })()]);
 
-      if (manual) alert('✔ تمت المزامنة الحية بنجاح وسرعة!');
+      if (manual) { alert('✔ تمت المزامنة الحية بنجاح وسرعة!'); location.reload(); }
     } catch (e) {
       console.error(e);
       if (manual) alert('⚠️ تعذرت المزامنة: ' + (e.message || 'تحقق من اتصال الإنترنت'));
