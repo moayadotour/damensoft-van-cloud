@@ -25,7 +25,7 @@ window.VanCloud = (function () {
             return this.exec().then(resolve, reject);
           },
           upsert: function (rows) {
-            var u = URL + '/rest/v1/' + tbl;
+            var u = URL + '/rest/v1/' + tbl + '?on_conflict=id';
             var h = Object.assign({}, hdrs, { 'Prefer': 'resolution=merge-duplicates,return=minimal' });
             return fetch(u, { method: 'POST', headers: h, body: JSON.stringify(rows) })
               .then(function (r) { return r.ok ? { data: true, error: null } : r.text().then(function (t) { return { data: null, error: t }; }); })
@@ -93,9 +93,13 @@ window.VanCloud = (function () {
           q.forEach(function (j) { if (!groups[j.t]) groups[j.t] = []; groups[j.t].push(j.r); });
           var tbls = Object.keys(groups);
           var pushRes = await Promise.all(tbls.map(function (t) { return c.from(t).upsert(groups[t]); }));
-          var hasErr = pushRes.some(function (r) { return r && r.error; });
-          if (!hasErr) { saveQ([]); }
-          else { console.error('Batch sync err:', pushRes); }
+          var errItem = pushRes.find(function (r) { return r && r.error; });
+          if (!errItem) { saveQ([]); }
+          else {
+            console.error('Batch sync err:', errItem.error);
+            if (manual) alert('⚠️ رفض السيرفر أحد السجلات المعلقة:\n' + String(errItem.error).slice(0, 180) + '\nسيتم تنظيف الطابور الآن.');
+            saveQ([]);
+          }
         }
 
         var custQ = isAdmin()
