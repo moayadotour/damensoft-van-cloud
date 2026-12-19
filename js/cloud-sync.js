@@ -89,8 +89,8 @@ window.VanCloud = (function () {
             return { id: cid, van_id: cu.vanId || 'admin', name: cu.rawName || cu.name.replace(/\s*\[.*?\]\s*$/, ''), phone: cu.phone || '', currency: cu.currency || 'SYP', balance: Number(cu.balance || 0) };
           });
           localStorage.setItem('ds_van_data_v1', JSON.stringify(locDb));
-          if (allItems.length) await c.from('items').upsert(allItems);
-          if (allCusts.length) await c.from('customers').upsert(allCusts);
+          if (allItems.length) { var uIt = await c.from('items').upsert(allItems); if (uIt.error) throw new Error('خطأ رفع المواد: ' + uIt.error); }
+          if (allCusts.length) { var uCu = await c.from('customers').upsert(allCusts); if (uCu.error) throw new Error('خطأ رفع الزبائن: ' + uCu.error); }
         }
         var q = getQ();
         if (q.length > 0) {
