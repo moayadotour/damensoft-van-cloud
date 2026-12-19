@@ -35,57 +35,74 @@ window.VanCloud = (function () {
 
   async function syncNow(manual) {
     badge();
-    if (!navigator.onLine || syncing) { if (manual && !navigator.onLine) alert('لا يوجد اتصال بالإنترنت'); return; }
+    if (!navigator.onLine) { if (manual) alert('📴 لا يوجد اتصال بالإنترنت'); return; }
+    if (syncing) { if (manual) alert('⏳ المزامنة قيد التنفيذ بالفعل، انتظر لحظة...'); return; }
     var c = cli(), v = van();
     if (!c || !v) return;
     syncing = true;
+    var b = document.getElementById('ds-bg');
+    if (b) { b.style.background = '#e0f2fe'; b.style.color = '#0369a1'; b.textContent = '🔄 جاري المزامنة...'; }
+
     try {
-      var q = getQ();
-      while (q.length > 0) {
-        var j = q[0];
-        var res = await c.from(j.t).upsert(j.r);
-        if (res.error) { console.error('Sync err:', res.error); break; }
-        q.shift(); saveQ(q);
-      }
+      var timeoutP = new Promise(function (_, rej) { setTimeout(function () { rej(new Error('انتهت مهلة الاتصال (الإنترنت بطيء)')); }, 12000); });
+      await Promise.race([timeoutP, (async function () {
+        var q = getQ();
+        if (q.length > 0) {
+          var groups = {};
+          q.forEach(function (j) { if (!groups[j.t]) groups[j.t] = []; groups[j.t].push(j.r); });
+          var tbls = Object.keys(groups);
+          var pushRes = await Promise.all(tbls.map(function (t) { return c.from(t).upsert(groups[t]); }));
+          var hasErr = pushRes.some(function (r) { return r && r.error; });
+          if (!hasErr) { saveQ([]); }
+          else { console.error('Batch sync err:', pushRes); }
+        }
 
-      var rItems = await c.from('items').select('*').order('id');
-      var rSupps = await c.from('suppliers').select('*');
-      var rCusts = isAdmin()
-        ? await c.from('customers').select('*')
-        : await c.from('customers').select('*').in('van_id', [v, 'admin']);
+        var custQ = isAdmin()
+          ? c.from('customers').select('*')
+          : c.from('customers').select('*').in('van_id', [v, 'admin']);
 
-      var db = VanDB.load(), changed = false;
+        var results = await Promise.all([
+          c.from('items').select('*').order('id'),
+          c.from('suppliers').select('*'),
+          custQ
+        ]);
 
-      if (rItems.data && rItems.data.length > 0) {
-        db.items = rItems.data;
-        changed = true;
-      }
+        var rItems = results[0], rSupps = results[1], rCusts = results[2];
+        var db = VanDB.load(), changed = false;
 
-      if (rSupps.data && rSupps.data.length > 0) {
-        var baseSupp = [{ id: 1, name: 'المستودع الرئيسي (أمانة / نقدي)', phone: '', currency: 'SYP', balance: 0, balanceUsd: 0 }];
-        rSupps.data.forEach(function (s, i) {
-          baseSupp.push({ id: i + 2, cloudId: s.id, vanId: s.van_id, name: s.name, phone: s.phone || '', currency: s.currency || 'SYP', balance: Number(s.balance || 0), balanceUsd: Number(s.balance || 0) });
-        });
-        db.suppliers = baseSupp;
-        changed = true;
-      }
+        if (rItems.data && rItems.data.length > 0) {
+          db.items = rItems.data;
+          changed = true;
+        }
 
-      if (rCusts.data) {
-        var baseCust = [{ id: 1, name: 'زبون نقدي عام', phone: '', area: '', currency: 'SYP', balance: 0, balanceUsd: 0 }];
-        rCusts.data.forEach(function (cu, i) {
-          var tag = isAdmin() ? ' [' + (cu.van_id === 'admin' ? 'الإدارة' : String(cu.van_id || '').replace('van_', 'س')) + ']' : '';
-          baseCust.push({ id: i + 2, cloudId: cu.id, vanId: cu.van_id, name: cu.name + tag, rawName: cu.name, phone: cu.phone || '', currency: cu.currency || 'SYP', balance: Number(cu.balance || 0), balanceUsd: Number(cu.balance || 0) });
-        });
-        db.customers = baseCust;
-        changed = true;
-      }
+        if (rSupps.data && rSupps.data.length > 0) {
+          var baseSupp = [{ id: 1, name: 'المستودع الرئيسي (أمانة / نقدي)', phone: '', currency: 'SYP', balance: 0, balanceUsd: 0 }];
+          rSupps.data.forEach(function (s, i) {
+            baseSupp.push({ id: i + 2, cloudId: s.id, vanId: s.van_id, name: s.name, phone: s.phone || '', currency: s.currency || 'SYP', balance: Number(s.balance || 0), balanceUsd: Number(s.balance || 0) });
+          });
+          db.suppliers = baseSupp;
+          changed = true;
+        }
 
-      if (changed) {
-        localStorage.setItem('ds_van_data_v1', JSON.stringify(db));
-      }
-      if (manual) alert('✔ تمت المزامنة الحية بنجاح!');
+        if (rCusts.data) {
+          var baseCust = [{ id: 1, name: 'زبون نقدي عام', phone: '', area: '', currency: 'SYP', balance: 0, balanceUsd: 0 }];
+          rCusts.data.forEach(function (cu, i) {
+            var tag = isAdmin() ? ' [' + (cu.van_id === 'admin' ? 'الإدارة' : String(cu.van_id || '').replace('van_', 'س')) + ']' : '';
+            baseCust.push({ id: i + 2, cloudId: cu.id, vanId: cu.van_id, name: cu.name + tag, rawName: cu.name, phone: cu.phone || '', currency: cu.currency || 'SYP', balance: Number(cu.balance || 0), balanceUsd: Number(cu.balance || 0) });
+          });
+          db.customers = baseCust;
+          changed = true;
+        }
+
+        if (changed) {
+          localStorage.setItem('ds_van_data_v1', JSON.stringify(db));
+        }
+      })()]);
+
+      if (manual) alert('✔ تمت المزامنة الحية بنجاح وسرعة!');
     } catch (e) {
       console.error(e);
+      if (manual) alert('⚠️ تعذرت المزامنة: ' + (e.message || 'تحقق من اتصال الإنترنت'));
     } finally {
       syncing = false;
       badge();
