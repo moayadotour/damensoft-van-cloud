@@ -129,7 +129,7 @@ window.VanCloud = (function () {
           changed = true;
         }
 
-        if (rCusts.data) {
+        if (rCusts.data && rCusts.data.length > 0) {
           var baseCust = [{ id: 1, name: 'زبون نقدي عام', phone: '', area: '', currency: 'SYP', balance: 0, balanceUsd: 0 }];
           rCusts.data.forEach(function (cu, i) {
             var tag = isAdmin() ? ' [' + (cu.van_id === 'admin' ? 'الإدارة' : String(cu.van_id || '').replace('van_', 'س')) + ']' : '';
