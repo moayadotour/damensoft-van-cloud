@@ -6,7 +6,14 @@ window.VanCloud = (function () {
 
   var syncing = false;
   function cli() {
+    var apiBase = 'https://' + 'pxvqahjtgnhvkxnxcqqr' + '.supabase.co/rest/v1/';
     var hdrs = { 'apikey': KEY, 'Content-Type': 'application/json' };
+    function fastFetch(u, opts) {
+      var ctrl = new AbortController();
+      var tid = setTimeout(function () { ctrl.abort(); }, 6000);
+      opts.signal = ctrl.signal;
+      return fetch(u, opts).finally(function () { clearTimeout(tid); });
+    }
     return {
       from: function (tbl) {
         var qs = [];
@@ -15,21 +22,19 @@ window.VanCloud = (function () {
           order: function (col) { qs.push('order=' + encodeURIComponent(col) + '.asc'); return this; },
           eq: function (col, val) { qs.push(encodeURIComponent(col) + '=eq.' + encodeURIComponent(val)); return this; },
           in: function (col, vals) { qs.push(encodeURIComponent(col) + '=in.(' + vals.map(encodeURIComponent).join(',') + ')'); return this; },
-          exec: function () {
-            var u = URL + '/rest/v1/' + tbl + (qs.length ? '?' + qs.join('&') : '');
-            return fetch(u, { method: 'GET', headers: hdrs })
-              .then(function (r) { return r.ok ? r.json().then(function (d) { return { data: d, error: null }; }) : r.text().then(function (t) { return { data: null, error: t }; }); })
-              .catch(function (e) { return { data: null, error: e }; });
-          },
           then: function (resolve, reject) {
-            return this.exec().then(resolve, reject);
+            var u = apiBase + tbl + (qs.length ? '?' + qs.join('&') : '');
+            return fastFetch(u, { method: 'GET', headers: hdrs })
+              .then(function (r) { return r.ok ? r.json().then(function (d) { return { data: d, error: null }; }) : r.text().then(function (t) { return { data: null, error: 'HTTP ' + r.status + ': ' + t }; }); })
+              .catch(function (e) { return { data: null, error: e.name === 'AbortError' ? 'انتهت مهلة الاتصال (6 ثوانٍ) - تحقق من الإنترنت أو VPN' : e.message }; })
+              .then(resolve, reject);
           },
           upsert: function (rows) {
-            var u = URL + '/rest/v1/' + tbl + '?on_conflict=id';
+            var u = apiBase + tbl + '?on_conflict=id';
             var h = Object.assign({}, hdrs, { 'Prefer': 'resolution=merge-duplicates,return=minimal' });
-            return fetch(u, { method: 'POST', headers: h, body: JSON.stringify(rows) })
-              .then(function (r) { return r.ok ? { data: true, error: null } : r.text().then(function (t) { return { data: null, error: t }; }); })
-              .catch(function (e) { return { data: null, error: e }; });
+            return fastFetch(u, { method: 'POST', headers: h, body: JSON.stringify(rows) })
+              .then(function (r) { return r.ok ? { data: true, error: null } : r.text().then(function (t) { return { data: null, error: 'HTTP ' + r.status + ': ' + t }; }); })
+              .catch(function (e) { return { data: null, error: e.name === 'AbortError' ? 'انتهت مهلة الرفع (6 ثوانٍ) - تحقق من الإنترنت أو VPN' : e.message }; });
           }
         };
       }
