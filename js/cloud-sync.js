@@ -299,8 +299,8 @@ if (!isAdmin()) { alert('👑 هذه الشاشة مخصصة للمدير فقط
 openAdminDashboard();
 return;
 }
-if (id === 'adm_items' && !isAdmin()) {
-alert('👑 تعديل المواد والأسعار مخصص للمدير فقط لمنع التضارب!');
+if ((id === 'adm_items' || id === 'adm_supps') && !isAdmin()) {
+alert('👑 تعريف وتعديل المواد والموردين مخصص للمدير فقط!');
 return;
 }
 if (typeof origRun === 'function') origRun.apply(this, arguments);
