@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
   const view = document.getElementById('app-view');
   const rateBtn = document.getElementById('btn-rate');
   let activeTab = 'home';
@@ -1578,7 +1578,7 @@ el('div', { className: 'card' }, [
     el('thead', {}, el('tr', {}, [el('th', {}, 'الزبون'), el('th', { style: 'text-align:center;' }, 'العملة'), el('th', { style: 'text-align:left;' }, 'الذمة عليه')])),
     el('tbody', {}, db.customers.map(c => {
       const bal = Number(c.balance !== undefined ? c.balance : c.balanceUsd);
-      return el('tr', { style: 'cursor:pointer;', onClick: () => renderSetup('custs', c.id) }, [
+      const canEditC = (localStorage.getItem('ds_van_id') === 'admin') || (c.vanId && c.vanId !== 'admin'); return el('tr', { style: canEditC ? 'cursor:pointer;' : 'opacity:0.95;', onClick: () => { if (!canEditC) { alert('🔒 هذا الزبون مضاف من الإدارة (للقراءة والبيع فقط)'); return; } renderSetup('custs', c.id); } }, [
         el('td', {}, [el('strong', { style: 'display:block;' }, c.name + ' ✎'), el('span', { style: 'font-size:11px;color:#0284c7;' }, c.phone ? '📞 ' + c.phone : 'اضغط للتعديل')]),
         el('td', { style: 'text-align:center;' }, el('span', { className: 'badge', style: c.currency === 'SYP' ? 'background:#dcfce7;color:#166534;' : 'background:#dbeafe;color:#1e40af;' }, c.currency === 'SYP' ? 'ل.س' : 'USD')),
         el('td', { style: 'text-align:left;font-weight:900;color:' + (bal > 0 ? '#dc2626;' : '#16a34a;') }, fmt(bal) + (c.currency === 'SYP' ? ' ل.س' : ' USD'))

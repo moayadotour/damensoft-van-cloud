@@ -52,7 +52,7 @@ window.VanCloud = (function () {
       var rSupps = await c.from('suppliers').select('*');
       var rCusts = isAdmin()
         ? await c.from('customers').select('*')
-        : await c.from('customers').select('*').eq('van_id', v);
+        : await c.from('customers').select('*').in('van_id', [v, 'admin']);
 
       var db = VanDB.load(), changed = false;
 
@@ -73,7 +73,7 @@ window.VanCloud = (function () {
       if (rCusts.data) {
         var baseCust = [{ id: 1, name: 'زبون نقدي عام', phone: '', area: '', currency: 'SYP', balance: 0, balanceUsd: 0 }];
         rCusts.data.forEach(function (cu, i) {
-          var tag = isAdmin() ? ' [' + String(cu.van_id || '').replace('van_', 'س') + ']' : '';
+          var tag = isAdmin() ? ' [' + (cu.van_id === 'admin' ? 'الإدارة' : String(cu.van_id || '').replace('van_', 'س')) + ']' : '';
           baseCust.push({ id: i + 2, cloudId: cu.id, vanId: cu.van_id, name: cu.name + tag, rawName: cu.name, phone: cu.phone || '', currency: cu.currency || 'SYP', balance: Number(cu.balance || 0), balanceUsd: Number(cu.balance || 0) });
         });
         db.customers = baseCust;
