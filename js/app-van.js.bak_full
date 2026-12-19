@@ -1,0 +1,950 @@
+(() => {
+  const view = document.getElementById('app-view');
+  const rateBtn = document.getElementById('btn-rate');
+  let activeTab = 'home';
+  const cart = [];
+
+  const todayStr = () => new Date().toISOString().slice(0, 10);
+  const nowTime = () => new Date().toTimeString().slice(0, 5);
+  const fmt = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+
+  function el(tag, props, children) {
+    const node = document.createElement(tag);
+    if (props) {
+      Object.keys(props).forEach(k => {
+        if (k === 'style') node.style.cssText = props[k];
+        else if (k === 'className') node.className = props[k];
+        else if (k.startsWith('on') && typeof props[k] === 'function') node.addEventListener(k.slice(2).toLowerCase(), props[k]);
+        else node[k] = props[k];
+      });
+    }
+    if (children) {
+      (Array.isArray(children) ? children : [children]).forEach(ch => {
+        if (ch === null || ch === undefined) return;
+;
+        node.appendChild(typeof ch === 'string' || typeof ch === 'number' ? document.createTextNode(String(ch)) : ch);
+      });
+    }
+    return node;
+
+  }
+
+  function refreshTop() {
+    const s = VanDB.load().settings;
+    document.getElementById('hdr-title').textContent = '🚐 ' + (s.companyName || 'الضامن للموزعين');
+    rateBtn.textContent = '1$ = ' + fmt(s.exchangeRate) + ' ل.س ✎';
+  }
+
+  rateBtn.onclick = () => {
+    const db = VanDB.load();
+    const ans = prompt('سعر صرف الدولار مقابل الليرة السورية:', String(db.settings.exchangeRate));
+    if (ans !== null && Number(ans) > 0) {
+      db.settings.exchangeRate = Number(ans);
+      VanDB.save();
+      refreshTop();
+      render();
+    }
+  };
+
+  document.querySelectorAll('.nav-item').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeTab = btn.dataset.tab;
+      render();
+    };
+  });
+
+  function switchTab(tab) {
+    const btn = document.querySelector('.nav-item[data-tab="' + tab + '"]');
+    if (btn) btn.click();
+  }
+
+  function renderHome() {
+    const db = VanDB.load(), today = todayStr(), rate = Number(db.settings.exchangeRate) || 1;
+    const invs = db.invoices.filter(x => x.date === today);
+    const cashUsd = invs.filter(x => x.payMode === 'cash').reduce((a, b) => a + Number(b.totalUsd || 0), 0);
+    const credUsd = invs.filter(x => x.payMode === 'credit').reduce((a, b) => a + Number(b.totalUsd || 0), 0);
+    let rem = 0;
+    VanDB.getStockMap().forEach(v => { rem += Math.max(0, v.remaining); });
+
+    const grid = el('div', { className: 'grid-2', style: 'margin-bottom:12px;' }, [
+      el('button', { type: 'button', className: 'big-btn btn-success', onClick: () => switchTab('sale') }, [el('span', { className: 'ic' }, '🧾'), 'فاتورة بيع جديدة']),
+      el('button', { type: 'button', className: 'big-btn btn-primary', onClick: () => switchTab('load') }, [el('span', { className: 'ic' }, '🚚'), 'تحميل / شراء للسيارة']),
+      el('button', { type: 'button', className: 'big-btn btn-dark', onClick: () => { activeTab = 'reports'; renderReports('stock'); } }, [el('span', { className: 'ic' }, '📦'), 'شو ضل بالسيارة؟']),
+      el('button', { type: 'button', className: 'big-btn btn-warn', onClick: () => { activeTab = 'reports'; renderReports('customers'); } }, [el('span', { className: 'ic' }, '👥'), 'الزبائن وسند قبض'])
+    ]);
+
+    const summary = el('div', { className: 'card' }, [
+      el('strong', { style: 'font-size:15px;color:#0f4c5c;display:block;margin-bottom:10px;' }, '📌 ملخص جولة اليوم (' + today + ')'),
+      el('div', { className: 'grid-2' }, [
+        el('div', { style: 'background:#f0fdf4;padding:10px;border-radius:8px;border:1px solid #bbf7d0;' }, [
+          el('div', { style: 'font-size:11.5px;color:#166534;' }, 'المبيعات النقدية'),
+          el('strong', { style: 'font-size:16px;color:#15803d;display:block;' }, fmt(cashUsd) + ' $'),
+          el('div', { style: 'font-size:11px;color:#475569;' }, fmt(Math.round(cashUsd * rate)) + ' ل.س')
+        ]),
+        el('div', { style: 'background:#fffbeb;padding:10px;border-radius:8px;border:1px solid #fde68a;' }, [
+          el('div', { style: 'font-size:11.5px;color:#92400e;' }, 'المبيعات الآجلة'),
+          el('strong', { style: 'font-size:16px;color:#b45309;display:block;' }, fmt(credUsd) + ' $'),
+          el('div', { style: 'font-size:11px;color:#475569;' }, fmt(Math.round(credUsd * rate)) + ' ل.س')
+        ])
+      ]),
+      el('div', { style: 'margin-top:10px;padding:10px;background:#f0f9ff;border-radius:8px;border:1px solid #bae6fd;display:flex;justify-content:space-between;' }, [
+        el('span', { style: 'font-weight:800;color:#0369a1;' }, 'المتبقي بالسيارة الآن:'),
+        el('strong', { style: 'font-size:16px;color:#0c4a6e;' }, fmt(rem) + ' قطعة')
+      ])
+    ]);
+
+    view.innerHTML = '';
+    view.append(grid, summary);
+  }
+
+    function renderSale() {
+    const db = VanDB.load(), sMap = VanDB.getStockMap(), rate = Number(db.settings.exchangeRate) || 1;
+    const custSel = el('select', {}, db.customers.map(c => el('option', { value: c.id }, c.name)));
+    const paySel = el('select', {}, [
+      el('option', { value: 'cash' }, 'نقدي (كاش)'),
+      el('option', { value: 'credit' }, 'آجل (ذمم على الزبون)')
+    ]);
+    const currSel = el('select', {}, [
+      el('option', { value: 'SYP' }, 'ليرة سورية (ل.س)'),
+      el('option', { value: 'USD' }, 'دولار ($)')
+    ]);
+
+    const downPayInp = el('input', { type: 'number', step: 'any', placeholder: 'الدفعة المقدمة (اختياري)...', value: '' });
+    const downPayBox = el('div', { style: 'display:none;margin-bottom:8px;background:#fffbeb;padding:8px;border-radius:8px;border:1px solid #fde68a;' }, [
+      el('label', { style: 'color:#b45309;' }, 'دفعة مقدمة مقبوضة الآن (والباقي يُسجل ذمة على الزبون)'),
+      downPayInp
+    ]);
+    paySel.onchange = () => {
+      downPayBox.style.display = paySel.value === 'credit' ? 'block' : 'none';
+      if (paySel.value !== 'credit') downPayInp.value = '';
+    };
+
+    const itemSel = el('select', { style: 'margin:0;flex:1;' }, [el('option', { value: '' }, '-- اختر مادة من السيارة --')].concat(
+      db.items.map(it => {
+        VanDB.normalizeItemUnits(it);
+        const remBase = (sMap.get(Number(it.id)) && sMap.get(Number(it.id)).remaining) || 0;
+        const remTxt = VanDB.formatStockInUnits(it, remBase);
+        return el('option', { value: it.id }, it.name + ' [متوفر: ' + remTxt + ']');
+      })
+    ));
+
+    const tbody = el('tbody');
+    const totBox = el('div', { style: 'margin-top:10px;padding:10px;background:#f8fafc;border-radius:8px;border:1px solid #cbd5e1;display:flex;justify-content:space-between;font-weight:900;' });
+
+    const getBaseUsedInCart = (itemId, excludeIdx) => {
+      let used = 0;
+      cart.forEach((row, i) => {
+        if (i !== excludeIdx && Number(row.itemId) === Number(itemId)) {
+          used += (Number(row.qty) || 0) * (Number(row.factor) || 1);
+        }
+      });
+      return used;
+    };
+
+    const drawCart = () => {
+      const isSyp = currSel.value === 'SYP';
+      let sumUsd = 0, sumSyp = 0;
+      tbody.innerHTML = '';
+
+      cart.forEach((c, idx) => {
+        const it = db.items.find(x => Number(x.id) === Number(c.itemId));
+        if (it) VanDB.normalizeItemUnits(it);
+        const units = (it && it.units) || [{ name: c.unitName || 'قطعة', factor: c.factor || 1, priceUsd: c.priceUsd, priceSyp: c.priceSyp }];
+
+        const unitPriceDisp = isSyp ? Math.round(Number(c.priceSyp) || 0) : +(Number(c.priceUsd) || 0).toFixed(2);
+        const lineDisp = isSyp ? Math.round(c.qty * unitPriceDisp) : +(c.qty * unitPriceDisp).toFixed(2);
+        const lineUsd = isSyp ? +(lineDisp / rate).toFixed(4) : lineDisp;
+
+        sumUsd += lineUsd;
+        sumSyp += isSyp ? lineDisp : Math.round(lineDisp * rate);
+
+        const unitSel = el('select', {
+          style: 'height:30px;margin:2px 0 0;padding:0 4px;font-size:11.5px;background:#f0f9ff;border-color:#bae6fd;',
+          onChange: (ev) => {
+            const newIdx = Number(ev.target.value) || 0;
+            const u = units[newIdx] || units[0];
+            const newFactor = Number(u.factor) || 1;
+            const remBase = (sMap.get(Number(c.itemId)) && sMap.get(Number(c.itemId)).remaining) || 0;
+            const otherUsed = getBaseUsedInCart(c.itemId, idx);
+            if (db.settings.preventNegativeStock && (otherUsed + c.qty * newFactor) > remBase) {
+              alert('الرصيد المتوفر بالسيارة لا يكفي لهذه الوحدة! المتاح: ' + VanDB.formatStockInUnits(it, Math.max(0, remBase - otherUsed)));
+              unitSel.value = c.unitIndex;
+              return;
+            }
+            c.unitIndex = newIdx;
+            c.unitName = u.name;
+            c.factor = newFactor;
+            c.priceUsd = Number(u.priceUsd) || 0;
+            c.priceSyp = Number(u.priceSyp) || Math.round(c.priceUsd * rate);
+            c.costUsd = Number(u.costUsd) || ((Number(it.costUsd) || 0) * newFactor);
+            drawCart();
+          }
+        }, units.map((u, uIdx) => el('option', { value: uIdx, selected: uIdx === c.unitIndex }, u.name + (u.factor > 1 ? ' (×' + u.factor + ')' : ''))));
+
+        const qInp = el('input', {
+          type: 'number', min: 1, value: c.qty, style: 'height:30px;width:54px;margin:0;padding:0 4px;text-align:center;',
+          onChange: () => {
+            const q = Math.max(1, Number(qInp.value) || 1);
+            const remBase = (sMap.get(Number(c.itemId)) && sMap.get(Number(c.itemId)).remaining) || 0;
+            const otherUsed = getBaseUsedInCart(c.itemId, idx);
+            if (db.settings.preventNegativeStock && (otherUsed + q * c.factor) > remBase) {
+              alert('المتوفر بالسيارة لا يكفي! المتاح: ' + VanDB.formatStockInUnits(it, Math.max(0, remBase - otherUsed)));
+              qInp.value = c.qty;
+              return;
+            }
+            c.qty = q;
+            drawCart();
+          }
+        });
+
+        const pInp = el('input', {
+          type: 'number', step: 'any', value: unitPriceDisp,
+          style: 'height:30px;width:72px;margin:0;padding:0 4px;text-align:center;',
+          onChange: (ev) => {
+            const v = Math.max(0, Number(ev.target.value) || 0);
+            if (isSyp) {
+              c.priceSyp = Math.round(v);
+              c.priceUsd = +(v / rate).toFixed(4);
+            } else {
+              c.priceUsd = v;
+              c.priceSyp = Math.round(v * rate);
+            }
+            drawCart();
+          }
+        });
+
+        const delBtn = el('button', {
+          type: 'button',
+          style: 'border:none;background:#fee2e2;color:#b91c1c;border-radius:6px;padding:4px 7px;font-weight:800;',
+          onClick: () => { cart.splice(idx, 1); drawCart(); }
+        }, '✕');
+
+        tbody.appendChild(el('tr', {}, [
+          el('td', {}, [el('strong', { style: 'display:block;font-size:12.5px;' }, c.name), unitSel]),
+          el('td', {}, qInp),
+          el('td', {}, pInp),
+          el('td', {}, el('strong', {}, fmt(lineDisp))),
+          el('td', {}, delBtn)
+        ]));
+      });
+
+      totBox.innerHTML = '';
+      totBox.append(
+        el('span', {}, 'صافي الفاتورة:'),
+        el('span', { style: 'color:#15803d;font-size:16px;' }, isSyp ? fmt(sumSyp) + ' ل.س' : fmt(+sumUsd.toFixed(2)) + ' $')
+      );
+    };
+
+    const addCart = (it, targetUnitIdx = 0) => {
+      if (!it) return;
+      VanDB.normalizeItemUnits(it);
+      const uIdx = (it.units[targetUnitIdx]) ? targetUnitIdx : 0;
+      const u = it.units[uIdx];
+      const fac = Number(u.factor) || 1;
+      const remBase = (sMap.get(Number(it.id)) && sMap.get(Number(it.id)).remaining) || 0;
+
+      const exIdx = cart.findIndex(x => Number(x.itemId) === Number(it.id) && Number(x.unitIndex) === uIdx);
+      const otherUsed = getBaseUsedInCart(it.id, exIdx);
+      const curQty = exIdx >= 0 ? cart[exIdx].qty : 0;
+      const nextQty = curQty + 1;
+
+      if (db.settings.preventNegativeStock && (otherUsed + nextQty * fac) > remBase) {
+        alert('الكمية غير متوفرة بالسيارة! المتبقي: ' + VanDB.formatStockInUnits(it, Math.max(0, remBase - otherUsed)));
+        return;
+      }
+
+      if (exIdx >= 0) {
+        cart[exIdx].qty = nextQty;
+      } else {
+        cart.push({
+          itemId: it.id,
+          name: it.name,
+          unitIndex: uIdx,
+          unitName: u.name,
+          factor: fac,
+          qty: 1,
+          priceUsd: Number(u.priceUsd) || 0,
+          priceSyp: Number(u.priceSyp) || Math.round((Number(u.priceUsd) || 0) * rate),
+          costUsd: Number(u.costUsd) || ((Number(it.costUsd) || 0) * fac)
+        });
+      }
+      drawCart();
+    };
+
+    currSel.onchange = drawCart;
+
+    const commit = (withPrint) => {
+      if (!cart.length) { alert('أضف مادة واحدة على الأقل'); return; }
+      const cust = db.customers.find(c => Number(c.id) === Number(custSel.value)) || db.customers[0];
+      const payMode = paySel.value, currency = currSel.value, isSyp = currency === 'SYP';
+      let totalUsd = 0, totalSyp = 0, totalCostUsd = 0;
+      const invItems = [];
+
+      for (let i = 0; i < cart.length; i++) {
+        const c = cart[i];
+        const fac = Number(c.factor) || 1;
+        const baseQty = c.qty * fac;
+        const unitDisp = isSyp ? Math.round(Number(c.priceSyp) || 0) : +(Number(c.priceUsd) || 0).toFixed(2);
+        const lineDisp = isSyp ? Math.round(c.qty * unitDisp) : +(c.qty * unitDisp).toFixed(2);
+        const lineUsd = isSyp ? +(lineDisp / rate).toFixed(4) : lineDisp;
+
+        totalUsd += lineUsd;
+        totalSyp += isSyp ? lineDisp : Math.round(lineDisp * rate);
+        totalCostUsd += c.qty * (Number(c.costUsd) || 0);
+
+        invItems.push({
+          itemId: c.itemId,
+          name: c.name + ' (' + c.unitName + ')',
+          rawName: c.name,
+          unitName: c.unitName,
+          factor: fac,
+          baseQty: baseQty,
+          qty: c.qty,
+          priceUsd: c.priceUsd,
+          priceSyp: c.priceSyp,
+          priceDisplay: unitDisp,
+          totalDisplay: lineDisp
+        });
+      }
+
+      const invId = VanDB.nextId(db.invoices);
+      const invObj = {
+        id: invId, date: todayStr(), time: nowTime(),
+        customerId: cust.id, customerName: cust.name,
+        payMode, currency, rate,
+        totalUsd: +totalUsd.toFixed(4),
+        totalCostUsd: +totalCostUsd.toFixed(4),
+        totalSyp: Math.round(totalSyp),
+        totalDisplay: isSyp ? Math.round(totalSyp) : +totalUsd.toFixed(2),
+        items: invItems
+      };
+
+      db.invoices.push(invObj);
+      invItems.forEach(it => {
+        db.moves.push({
+          id: VanDB.nextId(db.moves),
+          date: invObj.date,
+          type: 'sale',
+          itemId: it.itemId,
+          qty: it.baseQty,
+          unitName: it.unitName,
+          unitQty: it.qty,
+          refId: invId
+        });
+      });
+
+      if (payMode === 'credit') {
+const totDisp = invObj.totalDisplay;
+const rawPaid = Math.max(0, Number(downPayInp.value) || 0);
+const paidDisp = Math.min(totDisp, rawPaid);
+const paidUsd = isSyp ? +(paidDisp / rate).toFixed(4) : +paidDisp.toFixed(4);
+const netCreditUsd = Math.max(0, +(invObj.totalUsd - paidUsd).toFixed(4));
+invObj.paidDisplay = paidDisp;
+invObj.paidUsd = paidUsd;
+invObj.remainingDisplay = Math.max(0, +(totDisp - paidDisp).toFixed(2));
+invObj.remainingUsd = netCreditUsd;
+cust.balanceUsd = +(Number(cust.balanceUsd || 0) + netCreditUsd).toFixed(4);
+if (paidDisp > 0) {
+db.receipts.push({
+id: VanDB.nextId(db.receipts),
+date: invObj.date, time: invObj.time,
+customerId: cust.id, customerName: cust.name,
+currency, rate,
+amountDisplay: paidDisp, amountUsd: paidUsd,
+invoiceId: invId,
+note: 'دفعة مقدمة على الفاتورة #' + invId
+});
+}
+}
+VanDB.save();
+cart.length = 0;
+if (withPrint) VanHW.printInvoiceXprinter(invObj, db.settings);
+alert('تم حفظ الفاتورة رقم #' + invId + ' بنجاح!');
+renderSale();
+};
+const card = el('div', { className: 'card' }, [
+el('strong', { style: 'font-size:15px;color:#0f4c5c;display:block;margin-bottom:10px;' }, '🧾 فاتورة بيع سريعة'),
+el('div', { className: 'grid-2' }, [el('div', {}, [el('label', {}, 'الزبون'), custSel]), el('div', {}, [el('label', {}, 'الدفع'), paySel])]),
+downPayBox,
+el('div', { className: 'grid-2' }, [
+el('div', {}, [el('label', {}, 'عملة الفاتورة'), currSel]),
+el('div', {}, [el('label', {}, 'قارئ الباركود'), el('button', {
+type: 'button', className: 'btn btn-dark', style: 'width:100%;',
+onClick: () => VanHW.scanBarcode(code => {
+const hit = VanDB.findItemAndUnitByBarcode(code);
+if (!hit) alert('الباركود غير مسجل في أي مادة أو وحدة: ' + code);
+else addCart(hit.item, hit.unitIndex);
+})
+}, '📷 مسح باركود')])
+]),
+el('div', { style: 'display:flex;gap:6px;margin-bottom:10px;' }, [
+itemSel,
+el('button', { type: 'button', className: 'btn btn-primary', onClick: () => addCart(db.items.find(x => Number(x.id) === Number(itemSel.value)), 0) }, '➕')
+]),
+el('table', {}, [
+el('thead', {}, el('tr', {}, [
+el('th', {}, 'المادة / الوحدة'),
+el('th', { style: 'width:56px;' }, 'الكمية'),
+el('th', {}, 'السعر'),
+el('th', {}, 'الإجمالي'),
+el('th', {}, '')
+])),
+tbody
+]),
+totBox,
+el('div', { className: 'grid-2', style: 'margin-top:10px;' }, [
+el('button', { type: 'button', className: 'btn btn-success', onClick: () => commit(true) }, '🖨️ حفظ وطباعة'),
+el('button', { type: 'button', className: 'btn btn-primary', onClick: () => commit(false) }, '💾 حفظ فقط')
+])
+]);
+view.innerHTML = ''; view.appendChild(card); drawCart();
+}
+function renderLoad() {
+const db = VanDB.load(), sMap = VanDB.getStockMap();
+const rate = Number(db.settings.exchangeRate) || 1;
+const itemOpts = db.items.map(it => {
+VanDB.normalizeItemUnits(it);
+const rem = (sMap.get(Number(it.id)) && sMap.get(Number(it.id)).remaining) || 0;
+return el('option', { value: it.id }, it.name + ' (الرصيد: ' + VanDB.formatStockInUnits(it, rem) + ')');
+});
+const itemSel = el('select', {}, itemOpts);
+const unitSel = el('select', {});
+const qtyInp  = el('input', { type: 'number', value: 1, min: 1 });
+const currSel = el('select', {}, [
+el('option', { value: 'SYP' }, 'ليرة سورية (ل.س)'),
+el('option', { value: 'USD' }, 'دولار ($)')
+]);
+const costInp = el('input', { type: 'number', step: 'any', value: 0 });
+const srcSel  = el('select', {}, [
+el('option', { value: 'warehouse' }, 'تحميل من المستودع (بدون حركة صندوق)'),
+el('option', { value: 'purchase' }, 'شراء نقدي أثناء الجولة (يُخصم من الصندوق)')
+]);
+const totBox = el('div', {
+style: 'margin:6px 0 10px;padding:10px;background:#f8fafc;border-radius:8px;border:1px solid #cbd5e1;display:flex;justify-content:space-between;font-weight:900;'
+});
+const srcHint = el('div', { style: 'font-size:11.5px;margin:-4px 0 10px;font-weight:700;' });
+const updateLiveTotal = () => {
+const q = Math.max(0, Number(qtyInp.value) || 0);
+const c = Math.max(0, Number(costInp.value) || 0);
+const isSyp = currSel.value === 'SYP';
+const totVal = isSyp ? Math.round(q * c) : +(q * c).toFixed(2);
+totBox.innerHTML = '';
+totBox.append(
+el('span', {}, 'الإجمالي:'),
+el('span', { style: 'color:#0f4c5c;font-size:15px;' }, fmt(totVal) + (isSyp ? ' ل.س' : ' $'))
+);
+if (srcSel.value === 'warehouse') {
+srcHint.style.color = '#0369a1';
+srcHint.textContent = 'ℹ️ تحميل من المستودع: يزيد رصيد السيارة فقط ولا يحرك صندوق الكاش.';
+} else {
+srcHint.style.color = '#b45309';
+srcHint.textContent = '⚠️ شراء نقدي: يزيد رصيد السيارة ويُخصم الإجمالي من صندوق الكاش.';
+}
+};
+const syncDefCost = () => {
+const it = db.items.find(x => Number(x.id) === Number(itemSel.value));
+if (it) {
+VanDB.normalizeItemUnits(it);
+const uIdx = Number(unitSel.value) || 0;
+const u = it.units[uIdx] || it.units[0];
+costInp.value = currSel.value === 'SYP'
+? (Number(u.costSyp) || Math.round((Number(u.costUsd) || 0) * rate))
+: (Number(u.costUsd) || 0);
+}
+updateLiveTotal();
+};
+const rebuildUnitOpts = () => {
+const it = db.items.find(x => Number(x.id) === Number(itemSel.value));
+unitSel.innerHTML = '';
+if (it) {
+VanDB.normalizeItemUnits(it);
+it.units.forEach((u, idx) => {
+unitSel.appendChild(el('option', { value: idx }, u.name + (u.factor > 1 ? ' (×' + u.factor + ')' : '')));
+});
+}
+syncDefCost();
+};
+itemSel.onchange = rebuildUnitOpts;
+unitSel.onchange = syncDefCost;
+currSel.onchange = syncDefCost;
+qtyInp.oninput = updateLiveTotal;
+costInp.oninput = updateLiveTotal;
+srcSel.onchange = updateLiveTotal;
+rebuildUnitOpts();
+const saveBtn = el('button', {
+type: 'button', className: 'btn btn-primary', style: 'width:100%;',
+onClick: () => {
+const itemId = Number(itemSel.value);
+const uIdx = Number(unitSel.value) || 0;
+const unitQty = Number(qtyInp.value) || 0;
+const rawCost = Number(costInp.value) || 0;
+const source = srcSel.value;
+if (!itemId || unitQty <= 0) { alert('أدخل كمية صحيحة'); return; }
+const it = db.items.find(x => Number(x.id) === itemId);
+if (!it) return;
+VanDB.normalizeItemUnits(it);
+const u = it.units[uIdx] || it.units[0];
+const fac = Number(u.factor) || 1;
+const baseQty = unitQty * fac;
+const unitCostUsd = currSel.value === 'SYP' ? +(rawCost / rate).toFixed(6) : rawCost;
+const baseNewCostUsd = +(unitCostUsd / fac).toFixed(6);
+const curRem = Math.max(0, (sMap.get(itemId) && sMap.get(itemId).remaining) || 0);
+if (baseNewCostUsd > 0) {
+const oldBaseCost = Number(it.units[0].costUsd || 0);
+const avgBaseUsd = curRem > 0
+? +(((curRem * oldBaseCost) + (baseQty * baseNewCostUsd)) / (curRem + baseQty)).toFixed(6)
+: baseNewCostUsd;
+it.units.forEach(unitObj => {
+const uf = Number(unitObj.factor) || 1;
+unitObj.costUsd = +(avgBaseUsd * uf).toFixed(4);
+unitObj.costSyp = Math.round(unitObj.costUsd * rate);
+});
+it.costUsd = it.units[0].costUsd;
+}
+db.moves.push({
+id: VanDB.nextId(db.moves), date: todayStr(), time: nowTime(),
+type: 'load', itemId,
+qty: baseQty,
+unitName: u.name,
+unitQty: unitQty,
+costUsd: baseNewCostUsd,
+currency: currSel.value, rawCost, source
+});
+if (source === 'purchase') {
+db.expenses.push({
+id: VanDB.nextId(db.expenses), date: todayStr(),
+note: 'شراء: ' + it.name + ' (' + unitQty + ' ' + u.name + ')',
+currency: currSel.value,
+amountUsd: +(unitQty * unitCostUsd).toFixed(4),
+amountSyp: currSel.value === 'SYP' ? Math.round(unitQty * rawCost) : 0
+});
+}
+VanDB.save();
+alert('تمت إضافة (' + unitQty + ' ' + u.name + ') لرصيد السيارة بنجاح!');
+renderLoad();
+}
+}, '✔ إضافة لرصيد السيارة');
+const formCard = el('div', { className: 'card' }, [
+el('strong', { style: 'font-size:15px;color:#0f4c5c;display:block;margin-bottom:10px;' }, '🚚 تحميل / شراء بضاعة للسيارة'),
+el('div', { className: 'grid-2' }, [
+el('div', {}, [el('label', {}, 'المادة'), itemSel]),
+el('div', {}, [el('label', {}, 'الوحدة'), unitSel])
+]),
+el('div', { className: 'grid-2' }, [
+el('div', {}, [el('label', {}, 'الكمية'), qtyInp]),
+el('div', {}, [el('label', {}, 'عملة التكلفة / الشراء'), currSel])
+]),
+el('div', { className: 'grid-2' }, [
+el('div', {}, [el('label', {}, 'تكلفة الوحدة المختارة'), costInp]),
+el('div', {}, [el('label', {}, 'المصدر'), srcSel])
+]),
+srcHint, totBox, saveBtn
+]);
+const loads = db.moves.filter(m => m.type === 'load').slice(-10).reverse();
+let sumLoadUsd = 0;
+const histRows = loads.length ? loads.map(m => {
+const it = db.items.find(x => Number(x.id) === Number(m.itemId));
+const cUsd = m.costUsd !== undefined ? Number(m.costUsd) : Number((it && it.costUsd) || 0);
+const lineUsd = Number(m.qty) * cUsd;
+sumLoadUsd += lineUsd;
+const isPurch = m.source === 'purchase';
+const qtyLabel = m.unitName ? (m.unitQty + ' ' + m.unitName) : ('+' + m.qty);
+const undoBtn = el('button', {
+type: 'button',
+style: 'border:none;background:#fee2e2;color:#b91c1c;border-radius:6px;padding:3px 7px;font-weight:800;cursor:pointer;',
+onClick: () => {
+const curRem = (VanDB.getStockMap().get(Number(m.itemId)) && VanDB.getStockMap().get(Number(m.itemId)).remaining) || 0;
+if (curRem < Number(m.qty)) {
+alert('لا يمكن التراجع لأن جزءاً من الكمية تم بيعه');
+return;
+}
+if (!confirm('تراجع وحذف تحميل (' + qtyLabel + ') من (' + (it ? it.name : '') + ')؟')) return;
+const idx = db.moves.findIndex(x => Number(x.id) === Number(m.id));
+if (idx >= 0) db.moves.splice(idx, 1);
+if (isPurch && it) {
+const eIdx = db.expenses.findIndex(e => e.date === m.date && Math.abs(Number(e.amountUsd) - lineUsd) < 0.01);
+if (eIdx >= 0) db.expenses.splice(eIdx, 1);
+}
+VanDB.save(); renderLoad();
+}
+}, 'تراجع ✕');
+return el('tr', {}, [
+el('td', {}, it ? it.name : ''),
+el('td', {}, el('strong', {}, qtyLabel)),
+el('td', {}, fmt(lineUsd) + '$'),
+el('td', {}, isPurch ? 'شراء نقدي' : 'مستودع'),
+el('td', {}, undoBtn)
+]);
+}) : [el('tr', {}, el('td', { colSpan: 5, style: 'text-align:center;color:#94a3b8;' }, 'لا توجد حركات تحميل بعد'))];
+const histCard = el('div', { className: 'card' }, [
+el('strong', { style: 'font-size:14px;color:#0f4c5c;display:block;margin-bottom:8px;' }, 'آخر حركات التحميل للسيارة'),
+el('table', {}, [
+el('thead', {}, el('tr', {}, [
+el('th', {}, 'المادة'), el('th', {}, 'الكمية'), el('th', {}, 'الإجمالي'), el('th', {}, 'المصدر'), el('th', {}, '')
+])),
+el('tbody', {}, histRows)
+]),
+el('div', {
+style: 'margin-top:10px;padding:8px;background:#f0f9ff;border-radius:8px;font-weight:900;color:#0369a1;display:flex;justify-content:space-between;'
+}, [
+el('span', {}, 'إجمالي الحركات المعروضة:'),
+el('span', {}, fmt(sumLoadUsd) + '$ (' + fmt(Math.round(sumLoadUsd * rate)) + ' ل.س)')
+])
+]);
+view.innerHTML = ''; view.append(formCard, histCard);
+}
+function renderReports(sub = 'stock') {
+    const db = VanDB.load(), rate = Number(db.settings.exchangeRate) || 1;
+    const nav = el('div', { style: 'display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;' }, [
+      el('button', { type: 'button', className: 'btn ' + (sub === 'stock' ? 'btn-dark' : 'btn-outline'), onClick: () => renderReports('stock') }, '📦 جرد السيارة'),
+      el('button', { type: 'button', className: 'btn ' + (sub === 'daily' ? 'btn-dark' : 'btn-outline'), onClick: () => renderReports('daily') }, '💰 صندوق اليوم'),
+      el('button', { type: 'button', className: 'btn ' + (sub === 'customers' ? 'btn-dark' : 'btn-outline'), onClick: () => renderReports('customers') }, '👥 الذمم'),
+      el('button', { type: 'button', className: 'btn ' + (sub === 'period' ? 'btn-dark' : 'btn-outline'), onClick: () => renderReports('period') }, '📈 الأرباح'),
+      el('button', { type: 'button', className: 'btn ' + (sub === 'log' ? 'btn-dark' : 'btn-outline'), style: 'grid-column:span 2;', onClick: () => renderReports('log') }, '📜 سجل الحركات (تراجع تسلسلي)')
+    ]);
+    const body = el('div');
+
+    if (sub === 'stock') {
+      let tot = 0;
+      const rows = Array.from(VanDB.getStockMap().values()).map(v => {
+        const val = Math.max(0, v.remaining) * Number(v.item.priceUsd || 0); tot += val;
+        return el('tr', {}, [el('td', {}, el('strong', {}, v.item.name)), el('td', {}, v.loaded), el('td', {}, v.sold), el('td', {}, el('span', { className: 'badge', style: v.remaining > 0 ? 'background:#dcfce7;color:#166534;' : 'background:#fee2e2;color:#991b1b;' }, v.remaining)), el('td', {}, fmt(val) + '$')]);
+
+      });
+      body.appendChild(el('div', { className: 'card' }, [
+        el('strong', { style: 'font-size:15px;color:#0f4c5c;display:block;margin-bottom:8px;' }, '📦 جرد البضاعة المتبقية بالسيارة'),
+        el('table', {}, [el('thead', {}, el('tr', {}, [el('th', {}, 'المادة'), el('th', {}, 'محمّل'), el('th', {}, 'مباع'), el('th', {}, 'المتبقي'), el('th', {}, 'القيمة')])), el('tbody', {}, rows)]),
+        el('div', { style: 'margin-top:10px;padding:8px;background:#f0f9ff;border-radius:8px;font-weight:900;color:#0369a1;' }, 'إجمالي قيمة المتبقي: ' + fmt(tot) + '$ (' + fmt(Math.round(tot * rate)) + ' ل.س)')
+      ]));
+    } else if (sub === 'daily') {
+      const t = todayStr();
+      const invs = db.invoices.filter(x => x.date === t && x.payMode === 'cash');
+      const credInvs = db.invoices.filter(x => x.date === t && x.payMode === 'credit');
+      const recs = db.receipts.filter(x => x.date === t);
+      const exps = db.expenses.filter(x => x.date === t);
+      const salesSyp = invs.filter(x => x.currency === 'SYP').reduce((a, b) => a + Number(b.totalDisplay || b.totalSyp || 0), 0);
+      const recSyp   = recs.filter(x => x.currency === 'SYP').reduce((a, b) => a + Number(b.amountDisplay || 0), 0);
+      const expSyp   = exps.filter(x => x.currency === 'SYP').reduce((a, b) => a + Number(b.amountSyp || 0), 0);
+      const netSyp   = salesSyp + recSyp - expSyp;
+      const salesUsd = invs.filter(x => x.currency === 'USD').reduce((a, b) => a + Number(b.totalUsd || 0), 0);
+      const recUsd   = recs.filter(x => (x.currency || 'USD') === 'USD').reduce((a, b) => a + Number(b.amountUsd || 0), 0);
+      const expUsd   = exps.filter(x => (x.currency || 'USD') === 'USD').reduce((a, b) => a + Number(b.amountUsd || 0), 0);
+      const netUsd   = salesUsd + recUsd - expUsd;
+      const credUsd  = credInvs.reduce((a, b) => a + Number(b.totalUsd || 0), 0);
+
+      body.appendChild(el('div', { className: 'card' }, [
+        el('strong', { style: 'font-size:15px;color:#0f4c5c;display:block;margin-bottom:10px;' }, '💰 جرد صندوق الكاش الفعلي اليوم (' + t + ')'),
+        el('div', { className: 'grid-2', style: 'margin-bottom:10px;' }, [
+          el('div', { style: 'background:#f0fdf4;padding:12px;border-radius:10px;border:1px solid #86efac;' }, [
+            el('div', { style: 'font-size:12px;font-weight:800;color:#166534;' }, '💵 صندوق الليرة السورية'),
+            el('strong', { style: 'font-size:18px;color:#15803d;display:block;margin:4px 0;' }, fmt(Math.round(netSyp)) + ' ل.س'),
+            el('div', { style: 'font-size:11px;color:#475569;' }, 'مبيعات: +' + fmt(salesSyp) + ' | قبض: +' + fmt(recSyp) + ' | شراء: -' + fmt(expSyp))
+          ]),
+          el('div', { style: 'background:#eff6ff;padding:12px;border-radius:10px;border:1px solid #93c5fd;' }, [
+            el('div', { style: 'font-size:12px;font-weight:800;color:#1e40af;' }, '💲 صندوق الدولار الأمريكي'),
+            el('strong', { style: 'font-size:18px;color:#1d4ed8;display:block;margin:4px 0;' }, fmt(netUsd) + ' $'),
+            el('div', { style: 'font-size:11px;color:#475569;' }, 'مبيعات: +' + fmt(salesUsd) + ' | قبض: +' + fmt(recUsd) + ' | شراء: -' + fmt(expUsd))
+          ])
+        ]),
+        el('div', { style: 'padding:8px 10px;background:#fffbeb;border-radius:8px;border:1px solid #fde68a;font-size:12.5px;color:#92400e;font-weight:800;' }, '📌 إجمالي المبيعات الآجلة (ذمم اليوم): ' + fmt(credUsd) + ' $ (' + fmt(Math.round(credUsd * rate)) + ' ل.س)')
+      ]));
+    } else if (sub === 'customers') {
+      const custs = db.customers.filter(c => c.id !== 1);
+      const rows = custs.length ? custs.map(c => el('tr', {}, [
+        el('td', {}, [el('strong', {}, c.name), el('div', { style: 'font-size:11px;color:#64748b;' }, c.phone || '')]),
+        el('td', {}, el('strong', { style: c.balanceUsd > 0 ? 'color:#b91c1c;' : 'color:#15803d;' }, fmt(c.balanceUsd) + '$')),
+        el('td', {}, fmt(Math.round(Number(c.balanceUsd || 0) * rate))),
+        el('td', {}, el('button', {
+          type: 'button', className: 'btn btn-success', style: 'height:30px;padding:0 10px;font-size:12px;',
+          onClick: () => {
+            const isSyp = confirm('اضغط (OK) للقبض بالليرة السورية (ل.س)\nأو (Cancel) للقبض بالدولار ($)');
+            const cur = isSyp ? 'SYP' : 'USD';
+            const defVal = isSyp ? Math.round(Number(c.balanceUsd || 0) * rate) : Number(c.balanceUsd || 0);
+            const ans = prompt('أدخل المبلغ المقبوض من (' + c.name + ') بـ ' + (isSyp ? 'الليرة السورية (ل.س)' : 'الدولار ($)') + ':', String(defVal));
+            if (ans !== null && Number(ans) > 0) {
+              const rawAmt = Number(ans), amtUsd = isSyp ? +(rawAmt / rate).toFixed(4) : rawAmt;
+              c.balanceUsd = +(Number(c.balanceUsd || 0) - amtUsd).toFixed(4);
+              db.receipts.push({ id: VanDB.nextId(db.receipts), date: todayStr(), time: nowTime(), customerId: c.id, customerName: c.name, currency: cur, amountDisplay: rawAmt, amountUsd: amtUsd });
+
+              VanDB.save(); alert('تم تسجيل سند القبض بنجاح!'); renderReports('customers');
+            }
+          }
+        }, 'قبض'))
+      ])) : [el('tr', {}, el('td', { colSpan: 4, style: 'text-align:center;color:#94a3b8;' }, 'لا يوجد زبائن مسجلون'))];
+      body.appendChild(el('div', { className: 'card' }, [
+        el('strong', { style: 'font-size:15px;color:#0f4c5c;display:block;margin-bottom:8px;' }, '👥 أرصدة الزبائن وسندات القبض'),
+        el('table', {}, [el('thead', {}, el('tr', {}, [el('th', {}, 'الزبون'), el('th', {}, 'الرصيد $'), el('th', {}, 'ل.س'), el('th', {}, 'قبض')])), el('tbody', {}, rows)])
+      ]));
+    } else if (sub === 'period') {
+      const f1 = el('input', { type: 'date', value: todayStr().slice(0, 8) + '01' }), f2 = el('input', { type: 'date', value: todayStr() }), resBox = el('div');
+      const run = () => {
+        const list = db.invoices.filter(x => x.date >= f1.value && x.date <= f2.value);
+        const sales = list.reduce((a, b) => a + Number(b.totalUsd || 0), 0), costs = list.reduce((a, b) => a + Number(b.totalCostUsd || 0), 0);
+        resBox.innerHTML = '';
+        resBox.appendChild(el('table', {}, el('tbody', {}, [
+          el('tr', {}, [el('td', {}, 'عدد الفواتير'), el('td', {}, el('strong', {}, list.length))]),
+          el('tr', {}, [el('td', {}, 'إجمالي المبيعات'), el('td', {}, el('strong', {}, fmt(sales) + '$'))]),
+          el('tr', { style: 'background:#f0fdf4;' }, [el('td', {}, el('strong', {}, 'الربح التقديري')), el('td', {}, el('strong', { style: 'color:#15803d;' }, fmt(sales - costs) + '$ (' + fmt(Math.round((sales - costs) * rate)) + ' ل.س)'))])
+        ])));
+      };
+      body.appendChild(el('div', { className: 'card' }, [
+        el('strong', { style: 'font-size:15px;color:#0f4c5c;display:block;margin-bottom:8px;' }, '📈 مبيعات وأرباح فترة'),
+        el('div', { className: 'grid-2' }, [el('div', {}, [el('label', {}, 'من تاريخ'), f1]), el('div', {}, [el('label', {}, 'إلى تاريخ'), f2])]),
+        el('button', { type: 'button', className: 'btn btn-primary', style: 'width:100%;margin-bottom:10px;', onClick: run }, 'عرض التقرير'),
+        resBox
+      ]));
+      run();
+    } else if (sub === 'log') {
+      // تجميع كافة الحركات زمنياً للتراجع التسلسلي المنطقي (LIFO)
+      const events = [];
+      db.moves.filter(m => m.type === 'load').forEach(m => {
+        const it = db.items.find(x => Number(x.id) === Number(m.itemId));
+        events.push({ kind: 'load', id: Number(m.id), ts: m.date + ' ' + (m.time || '00:00') + '_' + String(m.id).padStart(6, '0'), title: '🚚 تحميل: ' + (it ? it.name : '') + ' (+' + m.qty + ')', raw: m });
+      });
+      db.invoices.forEach(inv => {
+events.push({ kind: 'sale', id: Number(inv.id), ts: inv.date + ' ' + (inv.time || '00:00') + '' + String(inv.id).padStart(6, '0'), title: '🧾 فاتورة #' + inv.id + ' (' + inv.customerName + ') — ' + fmt(inv.totalDisplay) + ' ' + (inv.currency === 'SYP' ? 'ل.س' : '$'), raw: inv });
+});
+db.receipts.forEach(rc => {
+events.push({ kind: 'rec', id: Number(rc.id), ts: rc.date + ' ' + (rc.time || '00:00') + '' + String(rc.id).padStart(6, '0'), title: '💵 قبض من (' + rc.customerName + ') — ' + fmt(rc.amountDisplay || rc.amountUsd) + ' ' + (rc.currency === 'SYP' ? 'ل.س' : '$'), raw: rc });
+});
+events.sort((a, b) => b.ts.localeCompare(a.ts));
+const rows = events.length ? events.map((ev, idx) => {
+const isTop = idx === 0;
+const actionCell = isTop ? el('button', {
+type: 'button',
+style: 'border:none;background:#fee2e2;color:#b91c1c;border-radius:6px;padding:4px 10px;font-weight:800;cursor:pointer;',
+onClick: () => {
+if (!confirm('تراجع وحذف آخر حركة:\n' + ev.title + '؟')) retu
+;
+if (ev.kind === 'load') {
+const curRem = VanDB.getStockMap().get(Number(ev.raw.itemId))?.remaining || 0;
+if (curRem < Number(ev.raw.qty)) { alert('لا يمكن التراجع لأن جزءاً من الكمية تم بيعه!'); retu
+; }
+db.moves = db.moves.filter(x => !(x.type === 'load' && Number(x.id) === ev.id));
+if (ev.raw.source === 'purchase') {
+const expAmt = Number(ev.raw.qty) * Number(ev.raw.costUsd || 0);
+const eIdx = db.expenses.findIndex(e => e.date === ev.raw.date && Math.abs(Number(e.amountUsd) - expAmt) < 0.01);
+if (eIdx >= 0) db.expenses.splice(eIdx, 1);
+}
+} else if (ev.kind === 'sale') {
+db.invoices = db.invoices.filter(x => Number(x.id) !== ev.id);
+db.moves = db.moves.filter(x => !(x.type === 'sale' && Number(x.refId) === ev.id));
+if (ev.raw.payMode === 'credit') {
+const cust = db.customers.find(c => Number(c.id) === Number(ev.raw.customerId));
+if (cust) cust.balanceUsd = +(Number(cust.balanceUsd || 0) - Number(ev.raw.totalUsd || 0)).toFixed(4);
+}
+} else if (ev.kind === 'rec') {
+db.receipts = db.receipts.filter(x => Number(x.id) !== ev.id);
+const cust = db.customers.find(c => Number(c.id) === Number(ev.raw.customerId));
+if (cust) cust.balanceUsd = +(Number(cust.balanceUsd || 0) + Number(ev.raw.amountUsd || 0)).toFixed(4);
+}
+VanDB.save();
+renderReports('log');
+}
+}, 'تراجع ✕') : el('span', { style: 'font-size:11px;color:#94a3b8;' }, 'مقفل تسلسلياً');
+        return el('tr', { style: isTop ? 'background:#fffbeb;' : '' }, [el('td', {}, ev.title), el('td', { style: 'text-align:left;' }, actionCell)]);
+
+}) : [el('tr', {}, el('td', { colSpan: 2, style: 'text-align:center;color:#94a3b8;' }, 'لا توجد حركات مسجلة بعد'))];
+body.appendChild(el('div', { className: 'card' }, [
+el('strong', { style: 'font-size:15px;color:#0f4c5c;display:block;margin-bottom:4px;' }, '📜 سجل الحركات والتراجع التسلسلي'),
+el('div', { style: 'font-size:11.5px;color:#64748b;margin-bottom:8px;' }, 'يُسمح بالتراجع عن آخر حركة فقط حفاظاً على تسلسل المخزون والصندوق.'),
+el('table', {}, [el('thead', {}, el('tr', {}, [el('th', {}, 'الحركة'), el('th', { style: 'text-align:left;' }, 'إجراء')])), el('tbody', {}, rows)])
+]));
+}
+view.innerHTML = ''; view.append(nav, body);
+}    function renderSetup() {
+    const db = VanDB.load();
+    const rate = Number(db.settings.exchangeRate) || 13000;
+    const niName = el('input', { placeholder: 'اسم المادة (مثال: شيبس)...' });
+
+    const unitRowsData = [];
+    const unitsContainer = el('div');
+    let visibleCount = 1;
+
+    for (let idx = 0; idx < 5; idx++) {
+      const isBase = idx === 0;
+      const uName = el('input', { value: isBase ? 'قطعة' : '', placeholder: isBase ? 'الوحدة الأساسية (قطعة)' : 'اسم الوحدة (علبة/كرتونة)...' });
+      const uFac = el('input', {
+        type: 'number', step: 'any',
+        value: isBase ? '1' : '',
+        disabled: isBase,
+        style: isBase ? 'background:#e2e8f0;font-weight:800;text-align:center;' : 'text-align:center;',
+        placeholder: isBase ? '1' : 'عامل التحويل (مثلاً 12)'
+      });
+      const uBc = el('input', { placeholder: 'الباركودات (افصل بفاصلة , أو امسح بالكاميرا)', style: 'margin:0;flex:1;' });
+      const uScanBtn = el('button', {
+        type: 'button', className: 'btn btn-dark', style: 'padding:0 10px;',
+        onClick: () => {
+          if (window.VanHW && VanHW.scanBarcode) {
+            VanHW.scanBarcode(code => {
+              const cur = uBc.value.trim();
+              uBc.value = cur ? (cur + ', ' + code) : code;
+            });
+          } else { alert('قارئ الباركود غير متاح على المتصفح'); }
+        }
+      }, '📷');
+
+      const uCostUsd = el('input', { type: 'number', step: 'any', placeholder: 'تكلفة ($)' });
+      const uCostSyp = el('input', { type: 'number', step: 'any', placeholder: 'تكلفة (ل.س)' });
+      const uPriceUsd = el('input', { type: 'number', step: 'any', placeholder: 'مبيع ($)' });
+      const uPriceSyp = el('input', { type: 'number', step: 'any', placeholder: 'مبيع (ل.س)' });
+
+      uPriceUsd.onblur = () => { if (Number(uPriceUsd.value) > 0 && !uPriceSyp.value) uPriceSyp.value = Math.round(Number(uPriceUsd.value) * rate); };
+      uPriceSyp.onblur = () => { if (Number(uPriceSyp.value) > 0 && !uPriceUsd.value) uPriceUsd.value = +(Number(uPriceSyp.value) / rate).toFixed(3); };
+      uCostUsd.onblur  = () => { if (Number(uCostUsd.value) > 0 && !uCostSyp.value) uCostSyp.value = Math.round(Number(uCostUsd.value) * rate); };
+      uCostSyp.onblur  = () => { if (Number(uCostSyp.value) > 0 && !uCostUsd.value) uCostUsd.value = +(Number(uCostSyp.value) / rate).toFixed(3); };
+
+      const box = el('div', {
+        style: 'margin-top:8px;padding:8px;border-radius:8px;border:1px solid ' + (isBase ? '#bae6fd;background:#f0f9ff;' : '#cbd5e1;background:#f8fafc;') + (idx > 0 ? 'display:none;' : '')
+      }, [
+        el('strong', { style: 'font-size:12px;color:#0f4c5c;display:block;margin-bottom:4px;' }, isBase ? '1️⃣ الوحدة الأساسية (عامل التحويل = 1)' : '🔹 الوحدة رقم ' + (idx + 1)),
+        el('div', { className: 'grid-2', style: 'margin-bottom:4px;' }, [uName, uFac]),
+        el('div', { style: 'display:flex;gap:4px;margin-bottom:4px;' }, [uBc, uScanBtn]),
+        el('div', { className: 'grid-2', style: 'margin-bottom:4px;' }, [uCostUsd, uCostSyp]),
+        el('div', { className: 'grid-2' }, [uPriceUsd, uPriceSyp])
+      ]);
+
+      unitsContainer.appendChild(box);
+      unitRowsData.push({ box, uName, uFac, uBc, uCostUsd, uCostSyp, uPriceUsd, uPriceSyp });
+    }
+
+    const addUnitSlotBtn = el('button', {
+      type: 'button', className: 'btn btn-outline', style: 'width:100%;margin-top:8px;font-size:12.5px;',
+      onClick: () => {
+        if (visibleCount < 5) {
+          unitRowsData[visibleCount].box.style.display = 'block';
+          visibleCount++;
+          if (visibleCount === 5) addUnitSlotBtn.style.display = 'none';
+          else addUnitSlotBtn.textContent = '➕ إضافة وحدة إضافية (' + visibleCount + ' من 5)';
+        }
+      }
+    }, '➕ إضافة وحدة إضافية (1 من 5)');
+
+    const c1 = el('div', { className: 'card' }, [
+      el('strong', { style: 'color:#0f4c5c;display:block;margin-bottom:8px;' }, '📦 إضافة مادة جديدة (حتى 5 وحدات)'),
+      el('label', {}, 'اسم المادة'), niName,
+      unitsContainer,
+      addUnitSlotBtn,
+      el('button', {
+        type: 'button', className: 'btn btn-primary', style: 'width:100%;margin-top:10px;',
+        onClick: () => {
+          try {
+            const name = niName.value.trim();
+            if (!name) throw new Error('أدخل اسم المادة أولاً.');
+            const rawUnits = unitRowsData.map(r => ({
+              name: r.uName.value,
+              factor: r.uFac.value,
+              barcodesStr: r.uBc.value,
+              costUsd: r.uCostUsd.value,
+              costSyp: r.uCostSyp.value,
+              priceUsd: r.uPriceUsd.value,
+              priceSyp: r.uPriceSyp.value
+            }));
+            const cleanUnits = VanDB.validateAndPrepareUnits(rawUnits, null);
+            const id = VanDB.nextId(db.items);
+            if (!cleanUnits[0].barcodes.length) {
+              cleanUnits[0].barcodes = [String(100 + id)];
+              cleanUnits[0].barcode = String(100 + id);
+            }
+            db.items.push({
+              id,
+              code: String(100 + id),
+              barcode: cleanUnits[0].barcode,
+              name,
+              costUsd: cleanUnits[0].costUsd,
+              priceUsd: cleanUnits[0].priceUsd,
+              units: cleanUnits
+            });
+            VanDB.save();
+            alert('تمت إضافة المادة (' + name + ') بـ ' + cleanUnits.length + ' وحدة بنجاح!');
+            renderSetup();
+          } catch (err) {
+            alert('⚠️ ' + (err.message || err));
+          }
+        }
+      }, '💾 حفظ المادة')
+    ]);
+
+    const itemsListCard = el('div', { className: 'card' }, [
+      el('strong', { style: 'color:#0f4c5c;display:block;margin-bottom:8px;' }, '📋 المواد المسجلة ووحداتها (' + db.items.length + ')'),
+      el('table', {}, [
+        el('thead', {}, el('tr', {}, [el('th', {}, 'المادة'), el('th', {}, 'الوحدات والأسعار')])),
+        el('tbody', {}, db.items.map(it => {
+          VanDB.normalizeItemUnits(it);
+          const desc = (it.units || []).map(u => {
+            const bcTxt = (u.barcodes && u.barcodes.length) ? ' [' + u.barcodes.join(', ') + ']' : '';
+            return u.name + ' (×' + u.factor + '): ' + fmt(u.priceUsd) + '$ / ' + fmt(u.priceSyp) + ' ل.س' + bcTxt;
+          }).join(' | ');
+          return el('tr', {}, [el('td', {}, el('strong', {}, it.name)), el('td', { style: 'font-size:11.5px;' }, desc)]);
+        }))
+      ])
+    ]);
+
+    const ncName = el('input', { placeholder: 'اسم الزبون / المحل...' });
+    const ncPhone = el('input', { placeholder: 'رقم الهاتف...' });
+    const c2 = el('div', { className: 'card' }, [
+      el('strong', { style: 'color:#0f4c5c;display:block;margin-bottom:8px;' }, '👥 إضافة زبون جديد'),
+      ncName, ncPhone,
+      el('button', { type: 'button', className: 'btn btn-warn', style: 'width:100%;', onClick: () => { const name = ncName.value.trim(); if (!name) { alert('أدخل اسم الزبون'); return; } db.customers.push({ id: VanDB.nextId(db.customers), name, phone: ncPhone.value.trim(), area: '', balanceUsd: 0 }); VanDB.save(); alert('تمت إضافة الزبون بنجاح!'); renderSetup(); } }, '➕ حفظ الزبون')
+    ]);
+
+    const stComp = el('input', { value: db.settings.companyName || '', placeholder: 'اسم المحل' });
+    const stPhone = el('input', { value: db.settings.phone || '', placeholder: 'هاتف المحل' });
+    const stPw = el('select', {}, [
+      el('option', { value: 58, selected: Number(db.settings.printerWidth) === 58 }, '58mm (طابعة صغيرة)'),
+      el('option', { value: 80, selected: Number(db.settings.printerWidth) === 80 }, '80mm (طابعة وسط)')
+    ]);
+    const bkFile = el('input', {
+      type: 'file', accept: '.json', style: 'display:none;',
+      onChange: () => {
+        const f = bkFile.files && bkFile.files[0];
+        if (!f) return;
+        const rd = new FileReader();
+        rd.onload = () => {
+          try { VanDB.importJson(rd.result); refreshTop(); alert('تمت استعادة النسخة الاحتياطية بنجاح!'); render(); } catch (e) { alert(e.message); }
+        };
+        rd.readAsText(f, 'utf-8');
+      }
+    });
+
+    const c3 = el('div', { className: 'card' }, [
+      el('strong', { style: 'color:#0f4c5c;display:block;margin-bottom:8px;' }, '⚙️ إعدادات المحل والنسخ الاحتياطي'),
+      el('label', {}, 'اسم المحل (يظهر أعلى الفاتورة)'), stComp,
+      el('div', { className: 'grid-2' }, [el('div', {}, [el('label', {}, 'رقم الهاتف'), stPhone]), el('div', {}, [el('label', {}, 'عرض الطابعة'), stPw])]),
+      el('button', { type: 'button', className: 'btn btn-dark', style: 'width:100%;margin-bottom:8px;', onClick: () => { db.settings.companyName = stComp.value.trim(); db.settings.phone = stPhone.value.trim(); db.settings.printerWidth = Number(stPw.value) || 58; VanDB.save(); refreshTop(); alert('تم حفظ الإعدادات!'); } }, '💾 حفظ الإعدادات'),
+      el('div', { className: 'grid-2' }, [
+        el('button', { type: 'button', className: 'btn btn-success', onClick: async () => {
+          try {
+            const jsonStr = VanDB.exportJson();
+            const fileName = 'damensoft_van_backup_' + todayStr() + '.json';
+            const plugins = window.Capacitor && window.Capacitor.Plugins;
+            if (plugins && plugins.Filesystem && plugins.Share) {
+              await plugins.Filesystem.writeFile({ path: fileName, data: jsonStr, directory: 'CACHE', encoding: 'utf8' });
+              const uriRes = await plugins.Filesystem.getUri({ path: fileName, directory: 'CACHE' });
+              await plugins.Share.share({ title: 'نسخة احتياطية - الضامن للموزعين', text: 'ملف النسخة الاحتياطية بتاريخ ' + todayStr(), url: uriRes.uri, dialogTitle: 'حفظ أو مشاركة النسخة الاحتياطية' });
+            } else {
+              const a = document.createElement('a');
+              a.href = URL.createObjectURL(new Blob([jsonStr], { type: 'application/json' }));
+              a.download = fileName;
+              a.click();
+            }
+          } catch (err) { alert('تعذر تصدير النسخة الاحتياطية: ' + (err && err.message ? err.message : err)); }
+} }, '📤 نسخة احتياطية'),
+el('button', { type: 'button', className: 'btn btn-outline', onClick: () => bkFile.click() }, '📥 استعادة نسخة')
+]),
+bkFile
+]);
+view.innerHTML = ''; view.append(c1, itemsListCard, c2, c3);
+}
+function render() {
+if (activeTab === 'home') renderHome();
+else if (activeTab === 'sale') renderSale();
+else if (activeTab === 'load') renderLoad();
+else if (activeTab === 'reports') renderReports('stock');
+else if (activeTab === 'setup') renderSetup();
+}
+refreshTop();
+render();
+})();

@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>الضامن للموزعين</title>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: 'Cairo', sans-serif; background: #f4f7fb; color: #1e293b; padding-bottom: 16px; }
+    .topbar { position: sticky; top: 0; z-index: 50; background: linear-gradient(135deg, #0f172a, #1e3a5f); color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 15px rgba(15,23,42,0.15); }
+    .topbar h1 { margin: 0; font-size: 16.5px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+    .rate-pill { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.3); color: #fff; border-radius: 20px; padding: 5px 13px; font-size: 12.5px; font-weight: 800; cursor: pointer; font-family: inherit; backdrop-filter: blur(4px); }
+    .container { padding: 10px; max-width: 600px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 14px; padding: 11px; margin-bottom: 10px; border: 1px solid #e8eef5; box-shadow: 0 4px 16px rgba(15,23,42,0.04); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    
+    /* أزرار البطاقات العصرية */
+    .tile-btn { background: #fff; border: 1.5px solid #e2e8f0; border-radius: 18px; padding: 14px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; cursor: pointer; font-family: inherit; text-align: right; box-shadow: 0 4px 12px rgba(15,23,42,0.04); transition: all 0.15s ease; position: relative; overflow: hidden; }
+    .tile-btn:active { transform: scale(0.96); background: #f8fafc; }
+    .tile-icon { width: 44px; height: 44px; border-radius: 13px; display: flex; align-items: center; justify-content: center; color: #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.12); }
+    .tile-title { font-size: 14.5px; font-weight: 900; color: #0f172a; line-height: 1.25; }
+    .tile-sub { font-size: 11px; font-weight: 700; color: #64748b; }
+
+    /* أزرار التقارير الأفقية الأنيقة */
+    .rep-tile { background: #fff; border: 1.5px solid #e2e8f0; border-radius: 14px; padding: 11px 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; font-family: inherit; text-align: right; box-shadow: 0 2px 8px rgba(15,23,42,0.03); transition: transform 0.1s; }
+    .rep-tile:active { transform: scale(0.97); }
+    .rep-dot { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .rep-txt { font-size: 13px; font-weight: 900; color: #1e293b; line-height: 1.2; }
+
+    .btn-primary { background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff; }
+    .btn-success { background: linear-gradient(135deg, #16a34a, #15803d); color: #fff; }
+    .btn-warn { background: linear-gradient(135deg, #ea580c, #c2410c); color: #fff; }
+    .btn-purple { background: linear-gradient(135deg, #7c3aed, #5b21b6); color: #fff; }
+    .btn-teal { background: linear-gradient(135deg, #0d9488, #0f766e); color: #fff; }
+    .btn-dark { background: linear-gradient(135deg, #1e293b, #0f172a); color: #fff; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-outline { background: #fff; color: #0f172a; border: 1.5px solid #cbd5e1; }
+    .btn { height: 44px; border-radius: 12px; border: none; padding: 0 14px; font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    
+    .seg-group {
+      display: flex !important;
+      gap: 6px !important;
+      background: rgba(226, 232, 240, 0.75) !important;
+      
+      border-radius: 16px !important;
+      padding: 5px !important;
+      border: 1.5px solid rgba(255, 255, 255, 0.9) !important;
+      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.08) !important;
+    }
+    .seg-btn {
+      flex: 1 !important;
+      background: rgba(255, 255, 255, 0.85) !important;
+      color: #475569 !important;
+      border: 1.5px solid rgba(255, 255, 255, 0.95) !important;
+      border-radius: 12px !important;
+      font-weight: 800 !important;
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.05) !important;
+      transition: all 0.15s ease !important;
+    }
+    .seg-btn.active {
+      background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
+      color: #ffffff !important;
+      border-color: rgba(255, 255, 255, 0.6) !important;
+      box-shadow: 0 5px 12px rgba(2, 132, 199, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.5) !important;
+    }
+    .seg-btn.active-green {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+      color: #ffffff !important;
+      border-color: rgba(255, 255, 255, 0.6) !important;
+      box-shadow: 0 5px 12px rgba(16, 185, 129, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.5) !important;
+    }
+    .seg-btn.active-warn {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+      color: #ffffff !important;
+      border-color: rgba(255, 255, 255, 0.6) !important;
+      box-shadow: 0 5px 12px rgba(245, 158, 11, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.5) !important;
+    }
+
+    .chip-btn {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(240, 249, 255, 0.85)) !important;
+      border: 1.5px solid #ffffff !important;
+      border-radius: 14px !important;
+      box-shadow: 0 5px 12px rgba(2, 132, 199, 0.1), inset 0 1px 2px #ffffff !important;
+      transition: transform 0.12s ease !important;
+    }
+    .chip-btn:active {
+      transform: scale(0.96) !important;
+    }
+    .chip-btn.active-chip {
+      background: linear-gradient(135deg, #0284c7, #0369a1) !important;
+      color: #ffffff !important;
+      box-shadow: 0 6px 14px rgba(2, 132, 199, 0.3) !important;
+    }
+    table {
+      background: rgba(255, 255, 255, 0.78) !important;
+      
+      border-radius: 16px !important;
+      border: 1.5px solid rgba(255, 255, 255, 0.9) !important;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.05) !important;
+      overflow: hidden !important;
+    }
+    th {
+      background: rgba(241, 245, 249, 0.85) !important;
+    }
+    .badge {
+      border: 1px solid rgba(255, 255, 255, 0.7) !important;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06) !important;
+      border-radius: 10px !important;
+    }
+  
+    label {
+      display: block !important;
+      width: 100% !important;
+      margin-bottom: 4px !important;
+      font-size: 12.5px !important;
+      font-weight: 800 !important;
+      color: #334155 !important;
+      text-align: right !important;
+    }
+    input, select, textarea {
+      display: block !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
+      padding: 10px 12px !important;
+      margin-bottom: 8px !important;
+      font-family: inherit !important;
+      font-size: 14px !important;
+      font-weight: 700 !important;
+      color: #0f172a !important;
+    }
+    td input, td select, div[style*="display:flex"] > input, div[style*="display:flex"] > select {
+      margin-bottom: 0 !important;
+    }
+    td input {
+      padding: 6px 4px !important;
+    }
+    .grid-2 {
+      display: grid !important;
+      grid-template-columns: 1fr 1fr !important;
+      gap: 8px !important;
+    }
+    .grid-3 {
+      display: grid !important;
+      grid-template-columns: 1fr 1fr 1fr !important;
+      gap: 8px !important;
+    }
+
+  </style>
+
+
+  <style id="damensoft-glass-theme">
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Cairo', Tahoma, Arial, sans-serif !important;
+      background: radial-gradient(circle at 15% 15%, #bae6fd 0%, #e0f2fe 35%, #f1f5f9 75%, #e2e8f0 100%) !important;
+      background-attachment: fixed !important;
+      color: #0f172a;
+      direction: rtl;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: linear-gradient(135deg, rgba(15, 76, 92, 0.95) 0%, rgba(14, 116, 144, 0.92) 100%) !important;
+      
+      -webkit-
+      color: #ffffff !important;
+      border-bottom: 1.5px solid rgba(255, 255, 255, 0.28) !important;
+      box-shadow: 0 10px 25px -5px rgba(15, 76, 92, 0.28) !important;
+    }
+    #view, .container, main {
+      max-width: 520px !important;
+      margin: 0 auto !important;
+      padding: 14px 12px 28px !important;
+    }
+    .card {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.78) 100%) !important;
+      
+      -webkit-
+      border: 1.5px solid rgba(255, 255, 255, 0.98) !important;
+      border-radius: 24px !important;
+      padding: 16px !important;
+      margin-bottom: 14px !important;
+      box-shadow: 0 14px 32px -8px rgba(15, 23, 42, 0.12), inset 0 2px 4px rgba(255, 255, 255, 1) !important;
+    }
+    label {
+      display: block !important;
+      width: 100% !important;
+      margin-bottom: 5px !important;
+      font-size: 12.5px !important;
+      font-weight: 800 !important;
+      color: #334155 !important;
+      text-align: right !important;
+    }
+    input, select, textarea {
+      display: block !important;
+      width: 100% !important;
+      padding: 11px 13px !important;
+      margin-bottom: 10px !important;
+      font-family: inherit !important;
+      font-size: 14px !important;
+      font-weight: 700 !important;
+      color: #0f172a !important;
+      background: rgba(255, 255, 255, 0.92) !important;
+      border: 1.5px solid rgba(203, 213, 225, 0.9) !important;
+      border-radius: 14px !important;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.04), inset 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+      transition: all 0.2s ease !important;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none !important;
+      border-color: #0284c7 !important;
+      background: #ffffff !important;
+      box-shadow: 0 0 0 3.5px rgba(2, 132, 199, 0.18) !important;
+    }
+    td input, td select, div[style*="display:flex"] > input, div[style*="display:flex"] > select {
+      margin-bottom: 0 !important;
+    }
+    td input { padding: 7px 5px !important; text-align: center !important; }
+    .grid-2 { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 9px !important; }
+    .grid-3 { display: grid !important; grid-template-columns: 1fr 1fr 1fr !important; gap: 8px !important; }
+
+    .btn {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 6px !important;
+      min-height: 44px !important;
+      padding: 0 14px !important;
+      font-family: inherit !important;
+      font-size: 14px !important;
+      font-weight: 900 !important;
+      color: #ffffff;
+      border: 1.5px solid rgba(255, 255, 255, 0.45) !important;
+      border-radius: 15px !important;
+      cursor: pointer !important;
+      box-shadow: 0 8px 18px -4px rgba(15, 23, 42, 0.18), inset 0 1.5px 2px rgba(255, 255, 255, 0.55) !important;
+      transition: transform 0.12s ease, box-shadow 0.12s ease !important;
+    }
+    .btn:active {
+      transform: translateY(2px) scale(0.98) !important;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.15) !important;
+    }
+    .btn-primary { background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important; color: #fff !important; }
+    .btn-success { background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important; color: #fff !important; }
+    .btn-teal    { background: linear-gradient(135deg, #14b8a6 0%, #0f766e 100%) !important; color: #fff !important; }
+    .btn-warn    { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important; color: #fff !important; }
+    .btn-dark    { background: linear-gradient(135deg, #334155 0%, #0f172a 100%) !important; color: #fff !important; }
+    .btn-outline {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.95), rgba(241, 245, 249, 0.85)) !important;
+      color: #0f172a !important;
+      border: 1.5px solid #ffffff !important;
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08), inset 0 1px 2px #ffffff !important;
+    }
+
+    .seg-group {
+      display: flex !important;
+      gap: 6px !important;
+      background: rgba(226, 232, 240, 0.78) !important;
+      
+      border-radius: 16px !important;
+      padding: 5px !important;
+      border: 1.5px solid rgba(255, 255, 255, 0.9) !important;
+      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.08) !important;
+    }
+    .seg-btn {
+      flex: 1 !important;
+      min-height: 38px !important;
+      background: rgba(255, 255, 255, 0.88) !important;
+      color: #475569 !important;
+      border: 1.5px solid rgba(255, 255, 255, 0.95) !important;
+      border-radius: 12px !important;
+      font-family: inherit !important;
+      font-size: 13px !important;
+      font-weight: 800 !important;
+      cursor: pointer !important;
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.05) !important;
+      transition: all 0.15s ease !important;
+    }
+    .seg-btn.active {
+      background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
+      color: #ffffff !important;
+      box-shadow: 0 5px 12px rgba(2, 132, 199, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.5) !important;
+    }
+    .seg-btn.active-green {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+      color: #ffffff !important;
+      box-shadow: 0 5px 12px rgba(16, 185, 129, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.5) !important;
+    }
+    .seg-btn.active-warn {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+      color: #ffffff !important;
+      box-shadow: 0 5px 12px rgba(245, 158, 11, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.5) !important;
+    }
+
+    .quick-strip {
+      display: flex !important;
+      gap: 7px !important;
+      overflow-x: auto !important;
+      padding: 4px 2px 8px !important;
+    }
+    .chip-btn {
+      flex: 0 0 auto !important;
+      padding: 8px 12px !important;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(240, 249, 255, 0.88)) !important;
+      color: #0f172a !important;
+      border: 1.5px solid #ffffff !important;
+      border-radius: 14px !important;
+      font-family: inherit !important;
+      font-size: 12.5px !important;
+      font-weight: 800 !important;
+      cursor: pointer !important;
+      box-shadow: 0 5px 12px rgba(2, 132, 199, 0.1), inset 0 1px 2px #ffffff !important;
+      transition: transform 0.12s ease !important;
+    }
+    .chip-btn:active { transform: scale(0.95) !important; }
+    .chip-btn.active-chip {
+      background: linear-gradient(135deg, #0284c7, #0369a1) !important;
+      color: #ffffff !important;
+      box-shadow: 0 6px 14px rgba(2, 132, 199, 0.3) !important;
+    }
+
+    table {
+      width: 100% !important;
+      border-collapse: collapse !important;
+      background: rgba(255, 255, 255, 0.85) !important;
+      border-radius: 16px !important;
+      overflow: hidden !important;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.05) !important;
+    }
+    th {
+      background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%) !important;
+      color: #1e293b !important;
+      font-size: 12px !important;
+      font-weight: 900 !important;
+      padding: 10px 8px !important;
+      text-align: right !important;
+      border-bottom: 1.5px solid #cbd5e1 !important;
+    }
+    td {
+      padding: 10px 8px !important;
+      font-size: 13px !important;
+      border-bottom: 1px solid rgba(226, 232, 240, 0.8) !important;
+      vertical-align: middle !important;
+    }
+    tr:last-child td { border-bottom: none !important; }
+    tr:nth-child(even) td { background: rgba(248, 250, 252, 0.55); }
+
+    .badge {
+      display: inline-block !important;
+      padding: 3px 9px !important;
+      font-size: 11.5px !important;
+      font-weight: 900 !important;
+      border-radius: 10px !important;
+      border: 1px solid rgba(255, 255, 255, 0.8) !important;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06) !important;
+    }
+  </style>
+
+<style id="ds-polish-ui">
+  input, select { font-family: 'Cairo', 'Tahoma', sans-serif !important; font-size: 14px !important; font-weight: 700 !important; height: 42px !important; border-radius: 10px !important; padding: 0 12px !important; color: #0f172a !important; }
+  input::placeholder { color: #94a3b8 !important; font-weight: 600 !important; font-size: 13px !important; }
+  .seg-btn { font-family: 'Cairo', 'Tahoma', sans-serif !important; font-size: 13px !important; font-weight: 800 !important; height: 42px !important; white-space: nowrap !important; display: flex !important; align-items: center !important; justify-content: center !important; }
+  .btn { font-family: 'Cairo', 'Tahoma', sans-serif !important; font-weight: 800 !important; border-radius: 11px !important; }
+  label { font-size: 12.5px !important; font-weight: 800 !important; color: #475569 !important; margin-bottom: 4px !important; }
+  table input { padding: 0 2px !important; height: 34px !important; min-width: 44px !important; font-size: 16px !important; font-weight: 900 !important; text-align: center !important; -moz-appearance: textfield; }
+  table input::-webkit-outer-spin-button, table input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  table select { padding: 0 6px !important; height: 34px !important; font-size: 13px !important; }
+</style>
+<style id="ds-bottom-nav-css">
+  body { padding-bottom: 76px !important; }
+  #ds-bottom-nav { display:none !important;  position: fixed; bottom: 0; left: 0; right: 0; height: 64px; background: #ffffff; border-top: 2px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center; gap: 8px; z-index: 9990; box-shadow: 0 -6px 20px rgba(15,23,42,0.10); direction: rtl; padding: 6px 12px; }
+  .ds-nav-btn { flex: 1; height: 50px; border: 1.5px solid #cbd5e1; background: #f8fafc; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; color: #0f4c5c; font-family: 'Cairo', 'Tahoma', sans-serif; font-size: 14px; font-weight: 900; cursor: pointer; transition: 0.15s; }
+  .ds-nav-btn:disabled { opacity: 0.35; cursor: default; }
+  .ds-nav-home { background: #0f4c5c; color: #ffffff; border-color: #0f4c5c; flex: 1.2; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <h1 id="hdr-title">الضامن للموزعين</h1>
+    <button type="button" class="rate-pill" id="btn-rate">1$ = 13,000 ل.س ✎</button>
+  </div>
+
+  <div id="ds-rec-bar"><button id="ds-p" class="ds-rb">➡️ السابق</button><button id="ds-m" class="ds-rb ds-rb-mid">السجلات (0)</button><button id="ds-n" class="ds-rb">اللاحق ⬅️</button></div>
+  <div class="container" id="app-view"></div>
+
+  
+
+  <script>window.onerror = function(m, s, l) { if (l > 0) alert("خطأ برمجي: " + m + " (سطر " + l + ")"); };</script>
+  <script src="js/version.js"></script>
+  <script src="js/db-van.js?v=1797471976395"></script>
+  <script src="js/hardware.js?v=1797471976395"></script>
+  <script src="js/app-van.js?v=1797471976395"></script>
+  <script src="js/license.js"></script>
+<style>
+  #ds-rec-bar { width:calc(100% - 24px); max-width:500px; margin:8px auto 0; height:48px; background:#ffffff; border:1.5px solid #cbd5e1; border-radius:14px; display:none; justify-content:space-between; align-items:center; gap:6px; padding:4px 6px; box-shadow:0 4px 12px rgba(15,23,42,0.06); direction:rtl; }
+  .ds-rb { flex:1; height:38px; font-size:13px; border:1.5px solid #0f4c5c; background:#f0f9ff; color:#0f4c5c; border-radius:12px; font-family:inherit; font-size:14px; font-weight:900; cursor:pointer; }
+  .ds-rb:disabled { opacity:0.35; border-color:#cbd5e1; background:#f8fafc; color:#94a3b8; }
+  .ds-rb-mid { background:#0f4c5c; color:#fff; flex:1.2; }
+</style>
+
+<script>
+(function(){
+  const bar=document.getElementById('ds-rec-bar'), bp=document.getElementById('ds-p'), bm=document.getElementById('ds-m'), bn=document.getElementById('ds-n');
+  let list=[], idx=-1, kind='';
+  window.openSafeEditFromLog=(k,rec)=>{ kind=k; list=[rec]; idx=0; drawRec(); setTimeout(()=>{ const eb=document.getElementById('ds-edit-rec'); if(eb) eb.click(); }, 30); };
+  function drawRec(){
+    const v=document.getElementById('app-view'), r=list[idx]; if(!v||!r) return;
+    bp.disabled=(idx<=0); bn.disabled=(idx>=list.length-1); bm.textContent=(idx+1)+' / '+list.length+' (جديد ➕)';
+    const sym=r.currency==='SYP'?' ل.س':' USD';
+    let h='<div class="card" style="border:2px solid #0f4c5c;">';
+    if(kind==='sale'||kind==='ret'){
+      const mLbl=(kind==='ret'||r.payMode==='return')?(r.retKind==='cash'?'مرتجع كاش':'مرتجع من الذمة'):(r.payMode==='credit'?'آجل (دين)':'نقدي (كاش)');
+      h+='<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><strong style="color:#0f4c5c;font-size:16px;">🧾 فاتورة #'+r.id+' ('+mLbl+')</strong><span style="color:#64748b;font-size:12px;">'+r.date+' '+(r.time||'')+'</span></div>';
+      h+='<div style="margin-bottom:8px;font-weight:800;">👤 الزبون: '+r.customerName+'</div><table><thead><tr><th>المادة</th><th>الكمية</th><th>السعر</th><th>المجموع</th></tr></thead><tbody>';
+      (r.items||[]).forEach(x=>h+='<tr><td>'+x.name+'</td><td>'+x.qty+'</td><td>'+Number(x.priceDisplay||0).toLocaleString()+'</td><td>'+Number(x.totalDisplay).toLocaleString()+sym+'</td></tr>');
+      h+='</tbody></table><div style="margin-top:10px;padding:10px;background:#f0fdf4;border-radius:10px;font-weight:900;color:#15803d;display:flex;justify-content:space-between;"><span>الإجمالي:</span><span>'+Number(r.totalDisplay).toLocaleString()+sym+'</span></div>';
+      if(r.payMode==='credit') h+='<div style="margin-top:6px;font-size:13px;font-weight:800;color:#b45309;">💵 المدفوع: '+Number(r.paidDisplay||0).toLocaleString()+sym+' | 📝 المتبقي: '+Number(r.remainingDisplay||0).toLocaleString()+sym+'</div>';
+    } else if(kind==='rec'||kind==='pay'){
+      h+='<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><strong style="color:#0f4c5c;font-size:16px;">'+(kind==='pay'?'💸 سند دفع #':'💵 سند قبض #')+r.id+'</strong><span style="color:#64748b;font-size:12px;">'+r.date+' '+(r.time||'')+'</span></div>';
+      h+='<div style="margin-bottom:6px;">👤 الحساب: <b>'+(r.supplierName||r.customerName)+'</b></div>';
+      h+='<div style="padding:10px;background:#f0f9ff;border-radius:10px;font-weight:900;color:#0369a1;font-size:16px;">💰 المبلغ: '+Number(r.amountDisplay).toLocaleString()+sym+'</div>';
+      if(r.balanceAfter!==undefined) h+='<div style="margin-top:6px;font-size:13px;font-weight:800;color:#475569;">📊 الرصيد بعد السند: '+Number(r.balanceAfter).toLocaleString()+(r.accountCurrency==='SYP'?' ل.س':' USD')+'</div>';
+    } else if(kind==='load'){
+      const db=window.VanDB?VanDB.load():{}, it=(db.items||[]).find(x=>Number(x.id)===Number(r.itemId));
+      const srcLbl=r.source==='credit_purchase'?'📝 شراء آجل ('+(r.supplierName||'')+')':(r.source==='purchase'?'💵 شراء نقدي':'📦 أمانة / مستودع');
+      const valTxt=r.totalDisplay!==undefined?(Number(r.totalDisplay).toLocaleString()+sym):(Number((r.qty||0)*(r.costUsd||0)).toLocaleString()+' USD');
+      h+='<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><strong style="color:#0f4c5c;font-size:16px;">🚚 حركة تحميل #'+r.id+'</strong><span style="color:#64748b;font-size:12px;">'+r.date+' '+(r.time||'')+'</span></div>';
+      h+='<div style="margin-bottom:6px;">📦 المادة: <b>'+(it?it.name:'')+'</b></div><div style="margin-bottom:6px;">🔢 الكمية: <b>'+(r.unitName?(r.unitQty+' '+r.unitName):r.qty)+'</b></div>';
+      h+='<div style="margin-bottom:6px;">🏷️ النوع: <b>'+srcLbl+'</b></div><div style="padding:10px;background:#f0f9ff;border-radius:10px;font-weight:900;color:#0369a1;font-size:15px;">💰 القيمة: '+valTxt+'</div>';
+    } else if(kind==='item'){
+      const db=window.VanDB?VanDB.load():{}, sMap=window.VanDB?VanDB.getStockMap():new Map();
+      const rem=(sMap.get(Number(r.id))&&sMap.get(Number(r.id)).remaining)||0;
+      const stkTxt=window.VanDB?VanDB.formatStockInUnits(r,rem):rem;
+      h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><strong style="color:#0f4c5c;font-size:16px;">📦 '+r.name+'</strong><span class="badge" style="background:#e0f2fe;color:#0369a1;">'+(r.currency==='USD'?'🇺🇸 USD':'🇸🇾 ل.س')+'</span></div>';
+      h+='<div style="margin-bottom:8px;padding:8px;background:#f8fafc;border-radius:8px;font-size:13px;font-weight:800;">🚐 الرصيد المتوفر بالسيارة: <span style="color:#0f4c5c;">'+stkTxt+'</span></div>';
+      h+='<table><thead><tr><th>الوحدة</th><th>التعبئة</th><th>التكلفة</th><th>المبيع</th><th>الباركود</th></tr></thead><tbody>';
+      (r.units||[]).forEach(u=>{
+        const cV=r.currency==='USD'?u.costUsd:u.costSyp, pV=r.currency==='USD'?u.priceUsd:u.priceSyp;
+        h+='<tr><td><b>'+u.name+'</b></td><td>×'+u.factor+'</td><td>'+Number(cV||0).toLocaleString()+'</td><td style="color:#15803d;font-weight:900;">'+Number(pV||0).toLocaleString()+'</td><td style="font-size:11px;">'+((u.barcodes&&u.barcodes.join(', '))||'-')+'</td></tr>';
+      });
+      h+='</tbody></table>';
+    } else {
+      h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><strong style="color:#0f4c5c;font-size:16px;">📇 '+r.name+'</strong><span class="badge" style="background:#e0f2fe;color:#0369a1;">'+(r.currency==='USD'?'🇺🇸 USD':'🇸🇾 ل.س')+'</span></div>';
+      h+='<div style="margin-bottom:6px;">📞 الهاتف: <b>'+(r.phone||'غير مسجل')+'</b></div>';
+      if(r.balance!==undefined) h+='<div style="padding:10px;background:#f8fafc;border-radius:10px;font-weight:900;font-size:15px;">💰 الرصيد الحالي: <span style="color:'+(Number(r.balance)>0?'#dc2626':'#16a34a')+';">'+Number(r.balance).toLocaleString()+sym+'</span></div>';
+    }
+    h+='<div class="grid-2" style="margin-top:10px;"><button id="ds-edit-rec" class="btn btn-warn" style="width:100%;">✏️ تعديل هذا السجل</button><button class="btn btn-primary" style="width:100%;" onclick="document.getElementById(\'ds-m\').click()">➕ إدخال جديد</button></div></div>';
+        v.innerHTML=h;
+        const applyOrigCurr=(v,cur)=>{ if(!v) return; const btns=Array.from(v.querySelectorAll('.seg-btn')); const target=btns.find(b=>cur==='USD'?b.textContent.includes('USD')||b.textContent.includes('دولار'):b.textContent.includes('ليرة')||b.textContent.includes('ل.س')); if(target) target.click(); };
+    const eb=document.getElementById('ds-edit-rec');
+    if(eb) eb.onclick=()=>{
+      const db=VanDB.load(), rate=Number(db.settings.exchangeRate)||1;
+      if(kind==='item'){ idx=-1; if(window.runVanEditItem) window.runVanEditItem(r.id); return; }
+      if(kind==='cust'||kind==='supp'){
+        const isSup=(kind==='supp'); idx=-1;
+        if(window.runVanEditParty) window.runVanEditParty(isSup?'supps':'custs', r.id);
+        return;
+      }
+      if(kind==='load'){
+        const curRem=(VanDB.getStockMap().get(Number(r.itemId))&&VanDB.getStockMap().get(Number(r.itemId)).remaining)||0;
+        if(curRem<Number(r.qty)){ alert('⚠️ لا يمكن تعديل هذه الحركة لأن جزءاً من البضاعة تم بيعه!'); return; }
+        idx=-1; if(window.runVanAction) window.runVanAction('load_wh');
+        setTimeout(()=>{
+          const v=document.getElementById('app-view'); if(!v) return;
+          const card=v.querySelector('.card');
+          if(card){ const banner=document.createElement('div'); banner.style.cssText='background:#fef3c7;border:1.5px solid #f59e0b;color:#92400e;padding:8px 12px;border-radius:10px;font-weight:900;font-size:13px;margin-bottom:10px;text-align:center;'; banner.textContent='✏️ تعديل حركة التحميل #' + r.id + ' (لن تُلغى القديمة إلا عند نجاح الحفظ)'; card.insertBefore(banner, card.firstChild); }
+          const segBtns=v.querySelectorAll('.seg-group .seg-btn');
+          if(r.source==='purchase' && segBtns[3]) segBtns[3].click();
+          else if(r.source==='credit_purchase' && segBtns[4]) segBtns[4].click();
+          else if(segBtns[2]) segBtns[2].click();
+          if(r.currency==='USD' && segBtns[1]) segBtns[1].click();
+          else if(segBtns[0]) segBtns[0].click();
+          const sels=v.querySelectorAll('select'), inps=v.querySelectorAll('input[type="number"]');
+          if(sels[0] && r.supplierId) sels[0].value=r.supplierId;
+          if(sels[1]){ sels[1].value=r.itemId; sels[1].dispatchEvent(new Event('change')); }
+          if(inps[0]){ inps[0].value=r.unitQty||r.qty; inps[0].dispatchEvent(new Event('input')); }
+          if(inps[1]){ inps[1].value=r.rawCost||0; inps[1].dispatchEvent(new Event('input')); }
+          if(inps[2] && r.paidDisplay) inps[2].value=r.paidDisplay;
+          applyOrigCurr(v, r.currency);
+          const saveB=v.querySelector('.btn-primary');
+          if(saveB){
+            saveB.textContent='✔ حفظ تعديل الحركة #' + r.id; saveB.style.background='#d97706';
+            saveB.addEventListener('click', ()=>{
+              const prevCount=(VanDB.load().moves||[]).length;
+              setTimeout(()=>{
+                const d2=VanDB.load(), rt2=Number(d2.settings.exchangeRate)||1;
+                if((d2.moves||[]).length <= prevCount) return;
+                d2.moves=(d2.moves||[]).filter(x=>Number(x.id)!==Number(r.id));
+                d2.expenses=(d2.expenses||[]).filter(e=>Number(e.moveId)!==Number(r.id));
+                if(r.source==='credit_purchase'){
+                  const sp=(d2.suppliers||[]).find(s=>Number(s.id)===Number(r.supplierId));
+                  if(sp){ const sd=Number(r.suppDelta||0); sp.balance=+(Number(sp.balance||0)-sd).toFixed(sp.currency==='SYP'?0:4); sp.balanceUsd=sp.currency==='SYP'?+(sp.balance/rt2).toFixed(4):sp.balance; }
+                }
+                const lastMove=d2.moves[d2.moves.length-1];
+                if(lastMove){ const oldId=lastMove.id; lastMove.id=r.id; d2.expenses.forEach(e=>{ if(Number(e.moveId)===Number(oldId)) e.moveId=r.id; }); }
+                VanDB.save();
+              }, 20);
+            });
+          }
+        }, 70);
+        return;
+      }
+            if(kind==='rec'||kind==='pay'){
+        const isPay=(kind==='pay'); idx=-1;
+        if(window.runVanAction) window.runVanAction(isPay?'op_pay':'rec_pay');
+        setTimeout(()=>{
+          const v=document.getElementById('app-view'); if(!v) return;
+          const card=v.querySelector('.card');
+          if(card){ const b=document.createElement('div'); b.style.cssText='background:#fef3c7;border:1.5px solid #f59e0b;color:#92400e;padding:8px;border-radius:10px;font-weight:900;font-size:12.5px;margin-bottom:10px;text-align:center;'; b.textContent='✏️ تعديل '+(isPay?'سند الدفع #':'سند القبض #')+r.id+' (لن يُلغى القديم إلا عند نجاح الحفظ)'; card.insertBefore(b,card.firstChild); }
+          const segs=v.querySelectorAll('.seg-group .seg-btn');
+          applyOrigCurr(v, r.currency);
+          const sel=v.querySelector('select'), inp=v.querySelector('input[type="number"]');
+          if(sel) sel.value=isPay?r.supplierId:r.customerId;
+          if(inp){ inp.value=r.amountDisplay; inp.dispatchEvent(new Event('input')); }
+          applyOrigCurr(v, r.currency);
+          v.querySelectorAll('button.btn-success, button.btn-primary, button.btn-warn, button[style*="128c7e"]').forEach(btn=>{
+            btn.addEventListener('click',()=>{
+              const prev=(VanDB.load()[isPay?'payments':'receipts']||[]).length;
+              setTimeout(()=>{
+                const d2=VanDB.load(), rt2=Number(d2.settings.exchangeRate)||1, arr=d2[isPay?'payments':'receipts']||[];
+                if(arr.length<=prev) return;
+                const acc=(d2[isPay?'suppliers':'customers']||[]).find(x=>Number(x.id)===Number(isPay?r.supplierId:r.customerId));
+                if(acc){ const d=r.accDelta!==undefined?Number(r.accDelta):Number(r.amountDisplay||0); acc.balance=+(Number(acc.balance||0)+d).toFixed(acc.currency==='SYP'?0:4); acc.balanceUsd=acc.currency==='SYP'?+(acc.balance/rt2).toFixed(4):acc.balance; }
+                d2[isPay?'payments':'receipts']=arr.filter(x=>!(Number(x.id)===Number(r.id)&&x!==arr[arr.length-1]));
+                if(isPay) d2.expenses=(d2.expenses||[]).filter(e=>!(Number(e.payId)===Number(r.id)&&e!==d2.expenses[d2.expenses.length-1]));
+                const last=d2[isPay?'payments':'receipts'][d2[isPay?'payments':'receipts'].length-1];
+                if(last){ const nid=last.id; last.id=r.id; if(isPay) d2.expenses.forEach(e=>{ if(Number(e.payId)===Number(nid)) e.payId=r.id; }); }
+                VanDB.save();
+              },25);
+            });
+          });
+        },70);
+        return;
+      }
+      if(kind==='sale'||kind==='ret'){
+        idx=-1; if(window.runVanEditSale) window.runVanEditSale(r);
+        setTimeout(()=>{
+          const v=document.getElementById('app-view'); if(!v) return;
+          const card=v.querySelector('.card');
+          if(card){ const b=document.createElement('div'); b.style.cssText='background:#fef3c7;border:1.5px solid #f59e0b;color:#92400e;padding:8px;border-radius:10px;font-weight:900;font-size:12.5px;margin-bottom:10px;text-align:center;'; b.textContent='✏️ تعديل الفاتورة #'+r.id+' (لن تُلغى القديمة إلا عند نجاح الحفظ)'; card.insertBefore(b,card.firstChild); }
+          const segs=v.querySelectorAll('.seg-group .seg-btn');
+          applyOrigCurr(v, r.currency);
+          v.querySelectorAll('button.btn-success, button.btn-primary, button[style*="128c7e"]').forEach(btn=>{
+            btn.addEventListener('click',()=>{
+              const col=isRet?'returns':'invoices', mType=isRet?'return':'sale'; const prev=(VanDB.load()[col]||[]).length;
+              setTimeout(()=>{
+                const d2=VanDB.load(), rt2=Number(d2.settings.exchangeRate)||1, invs=d2.invoices||[];
+                if(invs.length<=prev) return;
+                const newest=invs[invs.length-1], nid=newest.id;
+                d2.invoices=invs.filter(x=>!(Number(x.id)===Number(r.id)&&x!==newest));
+                d2.moves=(d2.moves||[]).filter(m=>!(m.type==='sale'&&Number(m.refId)===Number(r.id)));
+                if(r.payMode==='credit'){
+                  const cust=(d2.customers||[]).find(c=>Number(c.id)===Number(r.customerId));
+                  if(cust){ const d=r.custDelta!==undefined?Number(r.custDelta):Number(r.remainingDisplay||0); cust.balance=+(Number(cust.balance||0)-d).toFixed(cust.currency==='SYP'?0:4); cust.balanceUsd=cust.currency==='SYP'?+(cust.balance/rt2).toFixed(4):cust.balance; }
+                  d2.receipts=(d2.receipts||[]).filter(x=>!(Number(x.invoiceId)===Number(r.id)&&Number(x.invoiceId)!==Number(nid)));
+                }
+                newest.id=r.id;
+                (d2.moves||[]).forEach(m=>{ if(m.type===mType&&Number(m.refId)===Number(nid)) m.refId=r.id; });
+                (d2.receipts||[]).forEach(x=>{ if(Number(x.invoiceId)===Number(nid)) x.invoiceId=r.id; });
+                VanDB.save();
+              },25);
+            });
+          });
+        },80);
+        return;
+      }
+    };
+  }
+  setInterval(()=>{
+    const tb=document.getElementById('topBackBtn'), v=document.getElementById('app-view'), txt=(v&&v.innerText)||'', db=window.VanDB?VanDB.load():{};
+    if(!tb||tb.style.display==='none'){ bar.style.display='none'; idx=-1; return; }
+    if(txt.includes('مرتجع من زبون')){ kind='ret'; list=db.returns||[]; }
+    else if(txt.includes('فاتورة بيع')||txt.includes('فاتورة مبيعات')){ kind='sale'; list=db.invoices||[]; }
+    else if(txt.includes('سند قبض من زبون')){ kind='rec'; list=(db.receipts||[]).filter(x=>!x.invoiceId&&Number(x.customerId)!==0); }
+    else if(txt.includes('سند دفع لمورد')){ kind='pay'; list=db.payments||[]; }
+    else if(txt.includes('إضافة مادة')||txt.includes('تعديل مادة')){ kind='item'; list=db.items||[]; }
+    else if(txt.includes('إضافة زبون')){ kind='cust'; list=db.customers||[]; }
+    else if(txt.includes('إضافة مورد')){ kind='supp'; list=db.suppliers||[]; }
+    else if(txt.includes('تحميل وشراء بضاعة')){ kind='load'; list=(db.moves||[]).filter(x=>x.type==='load'); }
+    else if(idx===-1){ bar.style.display='none'; return; }
+    bar.style.display='flex'; document.body.style.paddingBottom='72px';
+    if(idx===-1){ bp.disabled=(list.length===0); bn.disabled=true; bm.textContent='السجلات ('+list.length+')'; }
+  },350);
+  bp.onclick=()=>{ if(idx===-1&&list.length>0) idx=list.length-1; else if(idx>0) idx--; drawRec(); };
+  bn.onclick=()=>{ if(idx>=0&&idx<list.length-1){ idx++; drawRec(); } };
+  bm.onclick=()=>{ idx=-1; if(kind==='sale'||kind==='ret'){ const f=document.querySelector('button[data-mode]')||document.getElementById('ds-reopen'); } const v=document.getElementById('app-view'); if(v){ const map={sale:'sale_cash',rec:'rec_pay',pay:'op_pay',item:'adm_items',cust:'adm_custs',supp:'adm_supps',load:'load_wh',ret:'sale_ret'}; if(window.runVanAction && map[kind]) window.runVanAction(map[kind]); else { const tb=document.getElementById('topBackBtn'); if(tb) tb.click(); } } };
+})();
+</script>
+<script src="js/stmt-addon.js"></script><script src="js/print-designer.js"></script>
+<script src="js/eod-report.js"></script>
+</body>
+</html>

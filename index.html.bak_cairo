@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>الضامن للموزعين - تطبيق المبيعات المتنقل</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: #f1f5f9; color: #0f172a; padding-bottom: 78px; }
+    .topbar { position: sticky; top: 0; z-index: 50; background: linear-gradient(135deg, #0f4c5c, #164e63); color: #fff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 3px 12px rgba(0,0,0,0.18); }
+    .topbar h1 { margin: 0; font-size: 16px; font-weight: 900; letter-spacing: -0.2px; }
+    .rate-pill { background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.38); color: #fff; border-radius: 20px; padding: 5px 12px; font-size: 12.5px; font-weight: 800; cursor: pointer; }
+    .container { padding: 12px; max-width: 620px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 12px; border: 1px solid #e2e8f0; box-shadow: 0 3px 10px rgba(15,23,42,0.05); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .big-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 18px 10px; border-radius: 14px; border: none; font-family: inherit; font-size: 14.5px; font-weight: 900; cursor: pointer; color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.12); transition: transform 0.1s; }
+    .big-btn:active { transform: scale(0.97); }
+    .big-btn span.ic { font-size: 28px; }
+    .btn-primary { background: #0284c7; color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-warn { background: #d97706; color: #fff; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-dark { background: #0f4c5c; color: #fff; }
+    .btn-outline { background: #fff; color: #0f172a; border: 1.5px solid #cbd5e1; }
+    .btn { height: 44px; border-radius: 10px; border: none; padding: 0 14px; font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .seg-group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #e2e8f0; padding: 4px; border-radius: 11px; margin-bottom: 10px; }
+    .seg-btn { height: 38px; border: none; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 900; cursor: pointer; background: transparent; color: #475569; }
+    .seg-btn.active { background: #fff; color: #0f4c5c; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    .seg-btn.active-green { background: #16a34a; color: #fff; }
+    .seg-btn.active-warn { background: #d97706; color: #fff; }
+    .quick-strip { display: flex; gap: 7px; overflow-x: auto; padding: 4px 2px 10px; margin-bottom: 6px; scrollbar-width: none; }
+    .quick-strip::-webkit-scrollbar { display: none; }
+    .chip-btn { flex: 0 0 auto; background: #f0f9ff; border: 1.5px solid #7dd3fc; color: #0369a1; border-radius: 10px; padding: 8px 12px; font-family: inherit; font-size: 12.5px; font-weight: 900; cursor: pointer; text-align: right; }
+    .chip-btn:active { background: #0284c7; color: #fff; }
+    .chip-btn.active-chip { background: #0284c7; color: #fff; border-color: #0284c7; }
+    .qty-box { display: inline-flex; align-items: center; gap: 3px; background: #f1f5f9; border-radius: 8px; padding: 2px; border: 1px solid #cbd5e1; }
+    .qty-step { width: 28px; height: 28px; border: none; border-radius: 6px; font-weight: 900; font-size: 16px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .qty-plus { background: #16a34a; color: #fff; }
+    .qty-minus { background: #e2e8f0; color: #0f172a; }
+    label { display: block; font-size: 12px; font-weight: 800; color: #475569; margin-bottom: 4px; }
+    input, select { width: 100%; height: 44px; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; font-weight: 700; background: #fff; margin-bottom: 10px; }
+    input:focus, select:focus { outline: none; border-color: #0284c7; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { background: #f8fafc; color: #0f4c5c; padding: 8px 5px; text-align: right; border-bottom: 2px solid #cbd5e1; font-weight: 900; }
+    td { padding: 8px 5px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 68px; background: #fff; border-top: 1.5px solid #cbd5e1; display: grid; grid-template-columns: repeat(5, 1fr); z-index: 60; box-shadow: 0 -2px 10px rgba(0,0,0,0.06); }
+    .nav-item { border: none; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-family: inherit; font-size: 11px; font-weight: 900; color: #64748b; cursor: pointer; }
+    .nav-item.active { color: #0284c7; background: #f0f9ff; border-top: 3px solid #0284c7; }
+    .nav-item span { font-size: 20px; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 900; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <h1 id="hdr-title">🚐 الضامن للموزعين</h1>
+    <button type="button" class="rate-pill" id="btn-rate">1$ = 13,000 ل.س ✎</button>
+  </div>
+
+  <div class="container" id="app-view"></div>
+
+  <nav class="bottom-nav">
+    <button type="button" class="nav-item active" data-tab="home"><span>🏠</span>الرئيسية</button>
+    <button type="button" class="nav-item" data-tab="sale"><span>🧾</span>بيع وطباعة</button>
+    <button type="button" class="nav-item" data-tab="load"><span>🚚</span>تحميل سيارة</button>
+    <button type="button" class="nav-item" data-tab="reports"><span>📊</span>التقارير</button>
+    <button type="button" class="nav-item" data-tab="setup"><span>⚙️</span>المواد والضبط</button>
+  </nav>
+
+  <script>window.onerror = function(m, s, l) { alert("خطأ برمجي: " + m + " (سطر " + l + ")"); };</script>
+  <script src="js/db-van.js?v=20261216_5u"></script>
+  <script src="js/hardware.js?v=20261216_5u"></script>
+  <script src="js/app-van.js?v=20261216_5u"></script>
+  <script src="js/license.js"></script>
+</body>
+</html>

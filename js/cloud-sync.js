@@ -1,0 +1,247 @@
+window.VanCloud = (function () {
+  var URL = 'https://supabase.co';
+  var KEY = 'sb_publishable_Q_8NJDJxmhU7hkhatzVU9w_bIQVfUuQ';
+  var VK = 'ds_van_id', QK = 'ds_sync_q_v3', PK = 'ds_admin_pin';
+  if (!localStorage.getItem(PK)) localStorage.setItem(PK, '9999');
+
+  var sb = null, syncing = false;
+  function cli() { if (!sb && window.supabase) sb = window.supabase.createClient(URL, KEY); return sb; }
+  function van() { return localStorage.getItem(VK) || ''; }
+  function isAdmin() { return van() === 'admin'; }
+  function getQ() { try { return JSON.parse(localStorage.getItem(QK) || '[]'); } catch (e) { return []; } }
+  function saveQ(q) { localStorage.setItem(QK, JSON.stringify(q)); badge(); }
+
+  function badge() {
+    var b = document.getElementById('ds-bg'), h = document.getElementById('hdr-title');
+    if (!b && h) {
+      b = document.createElement('span');
+      b.id = 'ds-bg';
+      b.style.cssText = 'font-size:11.5px;padding:4px 10px;border-radius:12px;margin-right:8px;font-weight:900;cursor:pointer;';
+      b.onclick = function () {
+        if (confirm('مزامنة البيانات الآن؟ (اضغط Cancel لتبديل السيارة / المدير)')) syncNow(true);
+        else { localStorage.removeItem(VK); pickVan(); }
+      };
+      h.parentNode.insertBefore(b, h.nextSibling);
+    }
+    if (!b) return;
+    var n = getQ().length, v = van();
+    var lbl = v === 'admin' ? '👑 المدير' : (v ? v.replace('van_', 'سيارة ') : 'غير مربوط');
+    if (!navigator.onLine) { b.style.background = '#fee2e2'; b.style.color = '#b91c1c'; b.textContent = '📴 أوفلاين' + (n ? ' (' + n + ')' : ''); }
+    else if (n > 0) { b.style.background = '#fef3c7'; b.style.color = '#b45309'; b.textContent = '⏳ مزامنة (' + n + ')'; }
+    else { b.style.background = v === 'admin' ? '#f3e8ff' : '#dcfce7'; b.style.color = v === 'admin' ? '#7e22ce' : '#15803d'; b.textContent = '☁️ ' + lbl; }
+  }
+
+  function enq(tbl, row) { var q = getQ(); q.push({ t: tbl, r: row }); saveQ(q); syncNow(false); }
+
+  async function syncNow(manual) {
+    badge();
+    if (!navigator.onLine || syncing) { if (manual && !navigator.onLine) alert('لا يوجد اتصال بالإنترنت'); return; }
+    var c = cli(), v = van();
+    if (!c || !v) return;
+    syncing = true;
+    try {
+      var q = getQ();
+      while (q.length > 0) {
+        var j = q[0];
+        var res = await c.from(j.t).upsert(j.r);
+        if (res.error) { console.error('Sync err:', res.error); break; }
+        q.shift(); saveQ(q);
+      }
+
+      var rItems = await c.from('items').select('*').order('id');
+      var rSupps = await c.from('suppliers').select('*');
+      var rCusts = isAdmin()
+        ? await c.from('customers').select('*')
+        : await c.from('customers').select('*').eq('van_id', v);
+
+      var db = VanDB.load(), changed = false;
+
+      if (rItems.data && rItems.data.length > 0) {
+        db.items = rItems.data;
+        changed = true;
+      }
+
+      if (rSupps.data && rSupps.data.length > 0) {
+        var baseSupp = [{ id: 1, name: 'المستودع الرئيسي (أمانة / نقدي)', phone: '', currency: 'SYP', balance: 0, balanceUsd: 0 }];
+        rSupps.data.forEach(function (s, i) {
+          baseSupp.push({ id: i + 2, cloudId: s.id, vanId: s.van_id, name: s.name, phone: s.phone || '', currency: s.currency || 'SYP', balance: Number(s.balance || 0), balanceUsd: Number(s.balance || 0) });
+        });
+        db.suppliers = baseSupp;
+        changed = true;
+      }
+
+      if (rCusts.data) {
+        var baseCust = [{ id: 1, name: 'زبون نقدي عام', phone: '', area: '', currency: 'SYP', balance: 0, balanceUsd: 0 }];
+        rCusts.data.forEach(function (cu, i) {
+          var tag = isAdmin() ? ' [' + String(cu.van_id || '').replace('van_', 'س') + ']' : '';
+          baseCust.push({ id: i + 2, cloudId: cu.id, vanId: cu.van_id, name: cu.name + tag, rawName: cu.name, phone: cu.phone || '', currency: cu.currency || 'SYP', balance: Number(cu.balance || 0), balanceUsd: Number(cu.balance || 0) });
+        });
+        db.customers = baseCust;
+        changed = true;
+      }
+
+      if (changed) {
+        localStorage.setItem('ds_van_data_v1', JSON.stringify(db));
+      }
+      if (manual) alert('✔ تمت المزامنة الحية بنجاح!');
+    } catch (e) {
+      console.error(e);
+    } finally {
+      syncing = false;
+      badge();
+    }
+  }
+
+  function pickVan() {
+    if (van()) { badge(); syncNow(false); return; }
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.94);z-index:999999;display:flex;align-items:center;justify-content:center;padding:15px;direction:rtl;';
+    var bx = document.createElement('div');
+    bx.style.cssText = 'background:#fff;border-radius:20px;max-width:370px;width:100%;max-height:85vh;overflow-y:auto;padding:18px;text-align:center;';
+
+    var h = document.createElement('h3');
+    h.style.cssText = 'color:#0f4c5c;margin:0 0 12px;font-weight:900;';
+    h.textContent = '🚐 اختر سيارة التوزيع أو الإدارة';
+    bx.appendChild(h);
+
+    var admBtn = document.createElement('button');
+    admBtn.type = 'button';
+    admBtn.className = 'btn';
+    admBtn.style.cssText = 'width:100%;margin-bottom:12px;height:46px;font-size:15px;background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;font-weight:900;';
+    admBtn.textContent = '👑 دخول المدير (الرمز: 9999)';
+    admBtn.onclick = function () {
+      var p = prompt('👑 أدخل رمز المدير:');
+      if (p === (localStorage.getItem(PK) || '9999')) {
+        localStorage.setItem(VK, 'admin');
+        ov.remove();
+        badge();
+        syncNow(false);
+        alert('✔ تم الدخول بصلاحيات المدير الكاملة');
+      } else if (p !== null) alert('❌ رمز المدير غير صحيح');
+    };
+    bx.appendChild(admBtn);
+
+    for (var i = 1; i <= 6; i++) {
+      (function (idx) {
+        var pin = String(idx) + idx + idx + idx;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn-primary';
+        b.style.cssText = 'width:100%;margin-bottom:8px;height:42px;font-size:14px;';
+        b.textContent = '🚐 سيارة ' + idx + ' (الرمز: ' + pin + ')';
+        b.onclick = function () {
+          var p = prompt('🔒 أدخل رمز السيارة ' + idx + ':');
+          if (p === pin) {
+            localStorage.setItem(VK, 'van_' + idx);
+            ov.remove();
+            badge();
+            syncNow(false);
+            alert('✔ تم الربط بالسيارة ' + idx);
+          } else if (p !== null) alert('❌ رمز السيارة غير صحيح');
+        };
+        bx.appendChild(b);
+      })(i);
+    }
+    ov.appendChild(bx);
+    document.body.appendChild(ov);
+  }
+
+  async function openAdminDashboard() {
+    var v = document.getElementById('app-view'), tb = document.getElementById('topBackBtn');
+    if (tb) tb.style.display = 'inline-flex';
+    if (!v) return;
+    if (!navigator.onLine) { alert('تحتاج اتصالاً بالإنترنت لعرض تقرير جميع السيارات'); return; }
+    v.innerHTML = '<div class="card" style="text-align:center;font-weight:900;">⏳ جاري جلب بيانات جميع السيارات من السحابة...</div>';
+    try {
+      var c = cli(), d = new Date(), td = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      var ir = await c.from('invoices').select('*').eq('date', td);
+      var card = document.createElement('div');
+      card.className = 'card';
+      card.style.border = '2px solid #7c3aed';
+      card.innerHTML = '<h3 style="color:#7c3aed;margin:0 0 10px;">👑 لوحة مراقبة السيارات (' + td + ')</h3>';
+
+      for (var i = 1; i <= 6; i++) {
+        var vid = 'van_' + i;
+        var vi = (ir.data || []).filter(function (x) { return x.van_id === vid && x.pay_mode !== 'return'; });
+        var syp = 0, usd = 0;
+        vi.forEach(function (x) { if (x.currency === 'SYP') syp += Number(x.total_display || 0); else usd += Number(x.total_display || 0); });
+        var row = document.createElement('div');
+        row.style.cssText = 'padding:10px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;font-weight:800;';
+        row.innerHTML = '<span>🚐 سيارة ' + i + ' (' + vi.length + ' فاتورة)</span><span style="color:#0f4c5c;">' + syp.toLocaleString() + ' ل.س | ' + usd.toLocaleString() + ' $</span>';
+        card.appendChild(row);
+      }
+      v.innerHTML = '';
+      v.appendChild(card);
+    } catch (e) {
+      v.innerHTML = '<div class="card" style="color:red;">❌ خطأ: ' + e.message + '</div>';
+    }
+  }
+
+  setTimeout(function () {
+    if (!window.VanDB) return;
+    var db = VanDB.load();
+    if (Array.isArray(db.settings.homeButtons) && !db.settings.homeButtons.some(function (x) { return x.id === 'rep_admin_all'; })) {
+      db.settings.homeButtons.push({ id: 'rep_admin_all', group: 'rep', title: '👑 مراقبة السيارات', bgLight: '#f3e8ff', color: '#7e22ce', ic: 'icChart', visible: true });
+      VanDB.save();
+    }
+
+    var origSave = VanDB.save, last = localStorage.getItem('ds_van_data_v1') || '';
+    VanDB.save = function () {
+      origSave.apply(this, arguments);
+      var now = localStorage.getItem('ds_van_data_v1') || '';
+      if (now === last) return;
+      try {
+        var o = last ? JSON.parse(last) : {}, n = JSON.parse(now), vid = van() || 'van_1';
+
+        var oI = new Set((o.invoices || []).map(function (x) { return String(x.id); }));
+        (n.invoices || []).forEach(function (i) {
+          if (!oI.has(String(i.id))) {
+            enq('invoices', { id: vid + '_INV_' + i.id, van_id: vid, date: i.date, time: i.time || '', customer_name: i.customerName, pay_mode: i.payMode, currency: i.currency, total_display: Number(i.totalDisplay || 0), paid_display: Number(i.paidDisplay || 0), remaining_display: Number(i.remainingDisplay || 0), items: i.items || [] });
+          }
+        });
+
+        var oIt = new Map((o.items || []).map(function (x) { return [String(x.id), JSON.stringify(x)]; }));
+        (n.items || []).forEach(function (it) {
+if (oIt.get(String(it.id)) !== JSON.stringify(it)) {
+enq('items', { id: Number(it.id), code: it.code || '', name: it.name, currency: it.currency || 'SYP', units: it.units || [] });
+}
+});
+var oCs = new Set((o.customers || []).map(function (x) { return x.name; }));
+(n.customers || []).forEach(function (c) {
+if (Number(c.id) > 1 && !oCs.has(c.name)) {
+var cid = c.cloudId || (vid + 'C' + Date.now() + '_' + c.id);
+c.cloudId = cid;
+enq('customers', { id: cid, van_id: vid, name: c.rawName || c.name, phone: c.phone || '', currency: c.currency || 'SYP', balance: Number(c.balance || 0) });
+}
+});
+var oSp = new Set((o.suppliers || []).map(function (x) { return x.name; }));
+(n.suppliers || []).forEach(function (s) {
+if (Number(s.id) > 1 && !oSp.has(s.name)) {
+var sid = s.cloudId || ('SUP_' + Date.now() + '_' + s.id);
+s.cloudId = sid;
+enq('suppliers', { id: sid, van_id: vid, name: s.name, phone: s.phone || '', currency: s.currency || 'SYP', balance: Number(s.balance || 0) });
+}
+});
+} catch (e) { console.error(e); }
+last = now;
+};
+var origRun = window.runVanAction;
+window.runVanAction = function (id) {
+if (id === 'rep_admin_all') {
+if (!isAdmin()) { alert('👑 هذه الشاشة مخصصة للمدير فقط!'); return; }
+openAdminDashboard();
+return;
+}
+if (id === 'adm_items' && !isAdmin()) {
+alert('👑 تعديل المواد والأسعار مخصص للمدير فقط لمنع التضارب!');
+return;
+}
+if (typeof origRun === 'function') origRun.apply(this, arguments);
+};
+pickVan();
+}, 450);
+window.addEventListener('online', function () { syncNow(false); });
+window.addEventListener('offline', badge);
+setInterval(function () { syncNow(false); }, 12000);
+return { pickVan: pickVan, syncNow: syncNow };
+})();
