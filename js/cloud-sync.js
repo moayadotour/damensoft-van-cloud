@@ -112,7 +112,7 @@ window.VanCloud = (function () {
           custQ
         ]);
 
-        var rItems = results[0], rSupps = results[1], rCusts = results[2];
+        var rItems = results[0], rSupps = results[1], rCusts = results[2]; if (rCusts.error) throw new Error('خطأ جلب الزبائن: ' + rCusts.error);
         var db = VanDB.load(), changed = false;
 
         if (rItems.data && rItems.data.length > 0) {
