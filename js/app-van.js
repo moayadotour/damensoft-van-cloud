@@ -172,6 +172,7 @@ if (!db.settings.homeButtons.some(x => x.id === 'rep_supp')) db.settings.homeBut
         const t = (btnObj && btnObj.title) || '';
         if (t.includes('مورد')) { activeTab = 'reports'; renderReports('suppliers'); }
         else if (t.includes('حساب') || t.includes('ديون') || t.includes('زبون')) { activeTab = 'reports'; renderReports('customers'); }
+        else if (id === 'rep_admin_all' || t.includes('مراقبة السيارات')) { if (localStorage.getItem('ds_van_id') !== 'admin') { alert('👑 مخصص للمدير فقط'); return; } if (window.__openAdminDashboard) { activeTab = 'reports'; window.__openAdminDashboard(); } else { alert('⏳ جاري تحميل لوحة المراقبة، حاول بعد ثانية'); } }
         else alert('زر غير مربوط: ' + id + ' (' + t + ')');
       }
     } catch (err) {
