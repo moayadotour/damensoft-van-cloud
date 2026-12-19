@@ -213,6 +213,7 @@ window.VanCloud = (function () {
     document.body.appendChild(ov);
   }
 
+  window.__openAdminDashboard = openAdminDashboard;
   async function openAdminDashboard() {
     var v = document.getElementById('app-view'), tb = document.getElementById('topBackBtn');
     if (tb) tb.style.display = 'inline-flex';

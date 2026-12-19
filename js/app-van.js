@@ -161,6 +161,7 @@ if (!db.settings.homeButtons.some(x => x.id === 'rep_supp')) db.settings.homeBut
       else if (id === 'rep_log') { activeTab = 'reports'; renderReports('log', 'all'); }
       else if (id === 'rep_prof') { activeTab = 'reports'; renderReports('profit'); }
       else if (id === 'rep_eod' && window.__openEndOfDay) { activeTab = 'reports'; window.__openEndOfDay(); }
+      else if (id === 'rep_admin_all') { if (localStorage.getItem('ds_van_id') !== 'admin') { alert('👑 هذه الشاشة مخصصة للمدير فقط!'); return; } if (window.__openAdminDashboard) { activeTab = 'reports'; window.__openAdminDashboard(); } }
       else if (id === 'adm_items') { activeTab = 'setup'; renderSetup('items', null); }
       else if (id === 'adm_custs') { activeTab = 'setup'; renderSetup('custs', null); }
       else if (id === 'adm_supps') { activeTab = 'setup'; renderSetup('supps', null); }
