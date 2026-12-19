@@ -70,7 +70,7 @@ window.VanCloud = (function () {
     if (!c || !v) return;
     syncing = true;
     var b = document.getElementById('ds-bg');
-    if (b) { b.style.background = '#e0f2fe'; b.style.color = '#0369a1'; b.textContent = '🔄 جاري المزامنة...'; }
+    if (b && manual) { b.style.background = '#e0f2fe'; b.style.color = '#0369a1'; b.textContent = '🔄 جاري المزامنة...'; }
 
     try {
       var timeoutP = new Promise(function (_, rej) { setTimeout(function () { rej(new Error('انتهت مهلة الاتصال (الإنترنت بطيء)')); }, 12000); });
@@ -300,6 +300,6 @@ pickVan();
 }, 450);
 window.addEventListener('online', function () { syncNow(false); });
 window.addEventListener('offline', badge);
-setInterval(function () { syncNow(false); }, 12000);
+setInterval(function () { if (!document.hidden) syncNow(false); }, 60000);
 return { pickVan: pickVan, syncNow: syncNow };
 })();
