@@ -333,19 +333,16 @@ window.VanCloud = (function () {
       v.appendChild(card);
 
       var mapEl = document.getElementById('admin-vans-map');
-      if (window.L && mapEl) {
-        mapEl.innerHTML = '';
-        var center = activeCoords.length ? [activeCoords[0].lat, activeCoords[0].lng] : [33.5138, 36.2765];
-        var map = L.map('admin-vans-map').setView(center, activeCoords.length ? 14 : 7);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OSM' }).addTo(map);
-        var bounds = [];
-        activeCoords.forEach(function (pt) {
-          L.marker([pt.lat, pt.lng]).addTo(map).bindPopup('<b>' + pt.name + '</b><br>المبيعات: ' + pt.syp.toLocaleString() + ' ل.س | ' + pt.usd + ' $<br>التحديث: ' + pt.time).openPopup();
-          bounds.push([pt.lat, pt.lng]);
-        });
-        if (bounds.length > 1) map.fitBounds(bounds, { padding: [30, 30] });
+      if (mapEl && activeCoords.length > 0) {
+        var pt = activeCoords[0];
+        var dlt = 0.012;
+        var bbox = (pt.lng - dlt) + '%2C' + (pt.lat - dlt) + '%2C' + (pt.lng + dlt) + '%2C' + (pt.lat + dlt);
+        var osmSrc = 'https://' + 'www.openstreetmap.' + 'org/export/embed.html?bbox=' + bbox + '&layer=mapnik&marker=' + pt.lat + '%2C' + pt.lng;
+        mapEl.style.display = 'block';
+        mapEl.style.padding = '0';
+        mapEl.innerHTML = '<iframe src="' + osmSrc + '" style="width:100%;height:100%;border:0;border-radius:13px;"></iframe>';
       } else if (mapEl) {
-        mapEl.textContent = '⚠️ الخريطة التفاعلية قيد التحميل، استخدم روابط خرائط جوجل أدناه.';
+        mapEl.textContent = '📍 بانتظار إرسال أول موقع جغرافي من إحدى السيارات.';
       }
     } catch (e) {
       v.innerHTML = '<div class="card" style="color:red;">❌ خطأ: ' + e.message + '</div>';
