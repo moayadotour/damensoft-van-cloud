@@ -5,6 +5,46 @@ window.VanCloud = (function () {
   if (!localStorage.getItem(PK)) localStorage.setItem(PK, '9999');
 
   var syncing = false;
+  var gpsVerified = false;
+  function enforceVanGps() {
+    var v = van();
+    if (!v || v === 'admin' || gpsVerified) return;
+    if (document.getElementById('ds-gps-lock')) return;
+
+    var ov = document.createElement('div');
+    ov.id = 'ds-gps-lock';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.96);z-index:999998;display:flex;align-items:center;justify-content:center;padding:20px;direction:rtl;text-align:center;';
+    ov.innerHTML = '<div style="background:#fff;border-radius:20px;max-width:360px;width:100%;padding:24px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.5);">' +
+      '<div style="font-size:42px;margin-bottom:10px;">📍</div>' +
+      '<h3 style="color:#0f4c5c;margin:0 0 8px;font-weight:900;">تفعيل الموقع الجغرافي إلزامي</h3>' +
+      '<p style="color:#475569;font-size:13.5px;line-height:1.6;margin:0 0 18px;">للمتابعة والعمل على <b>' + v.replace('van_', 'سيارة ') + '</b>، يرجى تشغيل GPS في الهاتف والسماح للمتصفح بتحديد موقعك.</p>' +
+      '<button id="ds-gps-unlock-btn" type="button" class="btn btn-primary" style="width:100%;height:46px;font-size:15px;font-weight:900;">📍 تفعيل الموقع الآن</button>' +
+      '<div id="ds-gps-err" style="color:#dc2626;font-size:12px;margin-top:10px;font-weight:700;"></div>' +
+      '</div>';
+    document.body.appendChild(ov);
+
+    var btn = document.getElementById('ds-gps-unlock-btn');
+    var errBox = document.getElementById('ds-gps-err');
+    btn.onclick = function () {
+      if (!navigator.geolocation) { errBox.textContent = '⚠️ متصفحك لا يدعم تحديد الموقع GPS.'; return; }
+      btn.disabled = true;
+      btn.textContent = '⏳ جاري التقاط الموقع...';
+      errBox.textContent = '';
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        gpsVerified = true;
+        var c = cli();
+        var nowStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + ' (' + new Date().toISOString().slice(0, 10) + ')';
+        c.from('vans').upsert([{ id: v, name: v.replace('van_', 'سيارة '), lat: pos.coords.latitude, lng: pos.coords.longitude, updated_at: nowStr }]);
+        var gb = document.getElementById('ds-gps-btn');
+        if (gb) gb.textContent = '📍 موقعي ✔';
+        ov.remove();
+      }, function (err) {
+        btn.disabled = false;
+        btn.textContent = '📍 إعادة المحاولة';
+        errBox.textContent = '❌ تم رفض الموقع أو الـ GPS مغلق (' + err.message + '). فعّل الموقع من إعدادات المتصفح والهاتف.';
+      }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+    };
+  }
   function cli() {
     var apiBase = 'https://' + 'pxvqahjtgnhvkxnxcqqr' + '.supabase.co/rest/v1/';
     var hdrs = { 'apikey': KEY, 'Content-Type': 'application/json' };
@@ -77,7 +117,7 @@ window.VanCloud = (function () {
       b.style.cssText = 'font-size:11.5px;padding:4px 10px;border-radius:12px;margin-right:8px;font-weight:900;cursor:pointer;';
       b.onclick = function () {
         if (confirm('مزامنة البيانات الآن؟ (اضغط Cancel لتبديل السيارة / المدير)')) syncNow(true);
-        else { localStorage.removeItem(VK); pickVan(); }
+        else { localStorage.removeItem(VK); pickVan(); setTimeout(enforceVanGps, 800); }
       };
       h.parentNode.insertBefore(b, h.nextSibling);
     }
@@ -347,7 +387,7 @@ return;
 }
 if (typeof origRun === 'function') origRun.apply(this, arguments);
 };
-pickVan();
+pickVan(); setTimeout(enforceVanGps, 800);
 }, 450);
 window.addEventListener('online', function () { syncNow(false); });
 window.addEventListener('offline', badge);
