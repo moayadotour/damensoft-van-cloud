@@ -324,7 +324,7 @@ window.VanCloud = (function () {
         row.style.cssText = 'padding:10px;border-bottom:1px solid #e2e8f0;display:flex;flex-direction:column;gap:4px;font-weight:800;';
         var gUrl = 'https://' + 'www.google.' + 'com/maps?q=' + (hasGps ? vInfo.lat + ',' + vInfo.lng : '');
         var gpsHtml = hasGps
-          ? '<a href="' + gUrl + '" target="_blank" style="font-size:12px;color:#0284c7;text-decoration:none;background:#e0f2fe;padding:4px 8px;border-radius:8px;width:fit-content;">📍 الموقع: ' + (vInfo.updated_at || 'متصل') + ' 
+          ? '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><a href="' + gUrl + '" target="_blank" style="font-size:12px;color:#0284c7;text-decoration:none;background:#e0f2fe;padding:4px 8px;border-radius:8px;">📍 ' + (vInfo.updated_at || 'متصل') + ' — خرائط جوجل ↗</a><button type="button" data-lat="' + vInfo.lat + '" data-lng="' + vInfo.lng + '" data-name="سيارة ' + i + '" data-time="' + (vInfo.updated_at || '') + '" onclick="window.__focusVanMap(this.dataset.lat,this.dataset.lng,this.dataset.name,this.dataset.time)" style="font-size:11.5px;border:none;background:#7c3aed;color:#fff;padding:4px 8px;border-radius:8px;cursor:pointer;font-weight:900;">🗺️ عرض هنا</button></div>'
           : '<span style="font-size:11.5px;color:#94a3b8;">📍 بانتظار إرسال الموقع من جهاز السيارة</span>';
         row.innerHTML = '<div style="display:flex;justify-content:space-between;"><span>🚐 سيارة ' + i + ' (' + vi.length + ' فاتورة)</span><span style="color:#0f4c5c;">' + syp.toLocaleString() + ' ل.س | ' + usd.toLocaleString() + ' $</span></div>' + gpsHtml;
         card.appendChild(row);
