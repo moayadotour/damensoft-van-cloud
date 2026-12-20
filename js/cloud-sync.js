@@ -324,7 +324,7 @@ window.VanCloud = (function () {
         row.style.cssText = 'padding:10px;border-bottom:1px solid #e2e8f0;display:flex;flex-direction:column;gap:4px;font-weight:800;';
         var gUrl = 'https://' + 'www.google.' + 'com/maps?q=' + (hasGps ? vInfo.lat + ',' + vInfo.lng : '');
         var gpsHtml = hasGps
-          ? '<a href="' + gUrl + '" target="_blank" style="font-size:12px;color:#0284c7;text-decoration:none;background:#e0f2fe;padding:4px 8px;border-radius:8px;width:fit-content;">📍 الموقع: ' + (vInfo.updated_at || 'متصل') + ' — فتح على خرائط جوجل ↗</a>'
+          ? '<a href="' + gUrl + '" target="_blank" style="font-size:12px;color:#0284c7;text-decoration:none;background:#e0f2fe;padding:4px 8px;border-radius:8px;width:fit-content;">📍 الموقع: ' + (vInfo.updated_at || 'متصل') + ' 
           : '<span style="font-size:11.5px;color:#94a3b8;">📍 بانتظار إرسال الموقع من جهاز السيارة</span>';
         row.innerHTML = '<div style="display:flex;justify-content:space-between;"><span>🚐 سيارة ' + i + ' (' + vi.length + ' فاتورة)</span><span style="color:#0f4c5c;">' + syp.toLocaleString() + ' ل.س | ' + usd.toLocaleString() + ' $</span></div>' + gpsHtml;
         card.appendChild(row);
@@ -332,15 +332,21 @@ window.VanCloud = (function () {
       v.innerHTML = '';
       v.appendChild(card);
 
+      window.__focusVanMap = function (lat, lng, name, time) {
+        var m = document.getElementById('admin-vans-map');
+        if (!m || !lat || !lng) return;
+        var dlt = 0.012;
+        var bbox = (Number(lng) - dlt) + '%2C' + (Number(lat) - dlt) + '%2C' + (Number(lng) + dlt) + '%2C' + (Number(lat) + dlt);
+        var osmSrc = 'https://' + 'www.openstreetmap.' + 'org/export/embed.html?bbox=' + bbox + '&layer=mapnik&marker=' + lat + '%2C' + lng;
+        m.style.display = 'block';
+        m.style.padding = '0';
+        m.style.height = '280px';
+        m.innerHTML = '<div style="background:#0f4c5c;color:#fff;font-size:12px;font-weight:900;padding:5px 10px;border-radius:12px 12px 0 0;">📍 ' + name + ' — آخر تحديث: ' + time + '</div><iframe src="' + osmSrc + '" style="width:100%;height:248px;border:0;border-radius:0 0 12px 12px;"></iframe>';
+      };
       var mapEl = document.getElementById('admin-vans-map');
       if (mapEl && activeCoords.length > 0) {
         var pt = activeCoords[0];
-        var dlt = 0.012;
-        var bbox = (pt.lng - dlt) + '%2C' + (pt.lat - dlt) + '%2C' + (pt.lng + dlt) + '%2C' + (pt.lat + dlt);
-        var osmSrc = 'https://' + 'www.openstreetmap.' + 'org/export/embed.html?bbox=' + bbox + '&layer=mapnik&marker=' + pt.lat + '%2C' + pt.lng;
-        mapEl.style.display = 'block';
-        mapEl.style.padding = '0';
-        mapEl.innerHTML = '<iframe src="' + osmSrc + '" style="width:100%;height:100%;border:0;border-radius:13px;"></iframe>';
+        window.__focusVanMap(pt.lat, pt.lng, pt.name, pt.time);
       } else if (mapEl) {
         mapEl.textContent = '📍 بانتظار إرسال أول موقع جغرافي من إحدى السيارات.';
       }
