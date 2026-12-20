@@ -293,28 +293,60 @@ window.VanCloud = (function () {
     var v = document.getElementById('app-view'), tb = document.getElementById('topBackBtn');
     if (tb) tb.style.display = 'inline-flex';
     if (!v) return;
-    if (!navigator.onLine) { alert('تحتاج اتصالاً بالإنترنت لعرض تقرير جميع السيارات'); return; }
-    v.innerHTML = '<div class="card" style="text-align:center;font-weight:900;">⏳ جاري جلب بيانات جميع السيارات من السحابة...</div>';
+    if (!navigator.onLine) { alert('تحتاج اتصالاً بالإنترنت لعرض تقرير وخريطة السيارات'); return; }
+    v.innerHTML = '<div class="card" style="text-align:center;font-weight:900;">⏳ جاري جلب مواقع ومبيعات السيارات من السحابة...</div>';
     try {
       var c = cli(), d = new Date(), td = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-      var ir = await c.from('invoices').select('*').eq('date', td);
+      var resAll = await Promise.all([
+        c.from('invoices').select('*').eq('date', td),
+        c.from('vans').select('*')
+      ]);
+      var ir = resAll[0], vr = resAll[1];
+      var vansMap = {};
+      (vr.data || []).forEach(function (vn) { vansMap[vn.id] = vn; });
+
       var card = document.createElement('div');
       card.className = 'card';
       card.style.border = '2px solid #7c3aed';
-      card.innerHTML = '<h3 style="color:#7c3aed;margin:0 0 10px;">👑 لوحة مراقبة السيارات (' + td + ')</h3>';
+      card.innerHTML = '<h3 style="color:#7c3aed;margin:0 0 10px;">👑 مراقبة ومواقع السيارات (' + td + ')</h3><div id="admin-vans-map" style="height:260px;width:100%;border-radius:14px;margin-bottom:12px;border:1px solid #cbd5e1;background:#f1f5f9;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:12px;z-index:1;">🗺️ جاري تحميل الخريطة...</div>';
 
+      var activeCoords = [];
       for (var i = 1; i <= 6; i++) {
         var vid = 'van_' + i;
         var vi = (ir.data || []).filter(function (x) { return x.van_id === vid && x.pay_mode !== 'return'; });
         var syp = 0, usd = 0;
         vi.forEach(function (x) { if (x.currency === 'SYP') syp += Number(x.total_display || 0); else usd += Number(x.total_display || 0); });
+        var vInfo = vansMap[vid];
+        var hasGps = vInfo && vInfo.lat && vInfo.lng;
+        if (hasGps) activeCoords.push({ num: i, name: '🚐 سيارة ' + i, lat: Number(vInfo.lat), lng: Number(vInfo.lng), time: vInfo.updated_at || '', syp: syp, usd: usd });
+
         var row = document.createElement('div');
-        row.style.cssText = 'padding:10px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;font-weight:800;';
-        row.innerHTML = '<span>🚐 سيارة ' + i + ' (' + vi.length + ' فاتورة)</span><span style="color:#0f4c5c;">' + syp.toLocaleString() + ' ل.س | ' + usd.toLocaleString() + ' $</span>';
+        row.style.cssText = 'padding:10px;border-bottom:1px solid #e2e8f0;display:flex;flex-direction:column;gap:4px;font-weight:800;';
+        var gUrl = 'https://maps.' + 'https://google.com' + (hasGps ? vInfo.lat + ',' + vInfo.lng : '');
+        var gpsHtml = hasGps
+          ? '<a href="' + gUrl + '" target="_blank" style="font-size:12px;color:#0284c7;text-decoration:none;background:#e0f2fe;padding:4px 8px;border-radius:8px;width:fit-content;">📍 الموقع: ' + (vInfo.updated_at || 'متصل') + ' — فتح على خرائط جوجل ↗</a>'
+          : '<span style="font-size:11.5px;color:#94a3b8;">📍 بانتظار إرسال الموقع من جهاز السيارة</span>';
+        row.innerHTML = '<div style="display:flex;justify-content:space-between;"><span>🚐 سيارة ' + i + ' (' + vi.length + ' فاتورة)</span><span style="color:#0f4c5c;">' + syp.toLocaleString() + ' ل.س | ' + usd.toLocaleString() + ' $</span></div>' + gpsHtml;
         card.appendChild(row);
       }
       v.innerHTML = '';
       v.appendChild(card);
+
+      var mapEl = document.getElementById('admin-vans-map');
+      if (window.L && mapEl) {
+        mapEl.innerHTML = '';
+        var center = activeCoords.length ? [activeCoords[0].lat, activeCoords[0].lng] : [33.5138, 36.2765];
+        var map = L.map('admin-vans-map').setView(center, activeCoords.length ? 14 : 7);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OSM' }).addTo(map);
+        var bounds = [];
+        activeCoords.forEach(function (pt) {
+          L.marker([pt.lat, pt.lng]).addTo(map).bindPopup('<b>' + pt.name + '</b><br>المبيعات: ' + pt.syp.toLocaleString() + ' ل.س | ' + pt.usd + ' $<br>التحديث: ' + pt.time).openPopup();
+          bounds.push([pt.lat, pt.lng]);
+        });
+        if (bounds.length > 1) map.fitBounds(bounds, { padding: [30, 30] });
+      } else if (mapEl) {
+        mapEl.textContent = '⚠️ الخريطة التفاعلية قيد التحميل، استخدم روابط خرائط جوجل أدناه.';
+      }
     } catch (e) {
       v.innerHTML = '<div class="card" style="color:red;">❌ خطأ: ' + e.message + '</div>';
     }
