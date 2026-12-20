@@ -32,17 +32,28 @@ window.VanCloud = (function () {
       errBox.textContent = '';
       navigator.geolocation.getCurrentPosition(function (pos) {
         gpsVerified = true;
-        var c = cli();
         var nowStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + ' (' + new Date().toISOString().slice(0, 10) + ')';
-        c.from('vans').upsert([{ id: v, name: v.replace('van_', 'سيارة '), lat: pos.coords.latitude, lng: pos.coords.longitude, updated_at: nowStr }]);
+        var payload = { id: v, name: v.replace('van_', 'سيارة '), lat: pos.coords.latitude, lng: pos.coords.longitude, updated_at: nowStr };
+        localStorage.setItem('ds_last_gps', JSON.stringify(payload));
+        if (navigator.onLine) {
+          cli().from('vans').upsert([payload]);
+        } else {
+          enq('vans', payload);
+        }
         var gb = document.getElementById('ds-gps-btn');
         if (gb) gb.textContent = '📍 موقعي ✔';
         ov.remove();
       }, function (err) {
+        var cached = localStorage.getItem('ds_last_gps');
+        if (!navigator.onLine && cached) {
+          gpsVerified = true;
+          ov.remove();
+          return;
+        }
         btn.disabled = false;
         btn.textContent = '📍 إعادة المحاولة';
-        errBox.textContent = '❌ تم رفض الموقع أو الـ GPS مغلق (' + err.message + '). فعّل الموقع من إعدادات المتصفح والهاتف.';
-      }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+        errBox.textContent = '❌ فعّل زر الموقع (GPS) في الهاتف واسمح للمتصفح بالوصول للموقع (' + err.message + ').';
+      }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
     };
   }
   function cli() {

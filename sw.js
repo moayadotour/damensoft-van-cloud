@@ -1,4 +1,4 @@
-const CACHE_NAME = 'damensoft-van-v20261220-37';
+const CACHE_NAME = 'damensoft-van-v20261220-38';
 const ASSETS = ['./', './index.html', './js/app-van.js', './js/cloud-sync.js', './js/db-van.js', './js/eod-report.js', './js/hardware.js', './js/license.js', './js/print-designer.js', './js/stmt-addon.js', './js/stmt-part1.js', './js/version.js'];
 
 self.addEventListener('install', event => {
