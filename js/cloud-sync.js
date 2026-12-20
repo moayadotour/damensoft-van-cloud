@@ -45,6 +45,30 @@ window.VanCloud = (function () {
   function getQ() { try { return JSON.parse(localStorage.getItem(QK) || '[]'); } catch (e) { return []; } }
   function saveQ(q) { localStorage.setItem(QK, JSON.stringify(q)); badge(); }
 
+  function sendVanGps(manualGps) {
+    var v = van();
+    if (!v || v === 'admin') return;
+    if (!navigator.geolocation) { if (manualGps) alert('⚠️ متصفحك لا يدعم تحديد الموقع GPS'); return; }
+    if (!navigator.onLine) { if (manualGps) alert('📴 تحتاج اتصالاً بالإنترنت لإرسال الموقع'); return; }
+    var gb = document.getElementById('ds-gps-btn');
+    if (gb && manualGps) gb.textContent = '⏳ تحديد...';
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var c = cli();
+      var nowStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + ' (' + new Date().toISOString().slice(0, 10) + ')';
+      c.from('vans').upsert([{ id: v, name: v.replace('van_', 'سيارة '), lat: pos.coords.latitude, lng: pos.coords.longitude, updated_at: nowStr }])
+        .then(function (res) {
+          if (gb) gb.textContent = '📍 موقعي ✔';
+          if (manualGps) {
+            if (res && res.error) alert('❌ خطأ إرسال الموقع: ' + res.error);
+            else alert('✔ تم التقاط وإرسال موقعك للإدارة بنجاح!');
+          }
+        });
+    }, function (err) {
+      if (gb) gb.textContent = '📍 موقعي';
+      if (manualGps) alert('⚠️ تعذر تحديد الموقع (' + err.message + ').\nتأكد من تشغيل GPS في الهاتف والسماح للمتصفح بالموقع.');
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+  }
+
   function badge() {
     var b = document.getElementById('ds-bg'), h = document.getElementById('hdr-title');
     if (!b && h) {
@@ -56,6 +80,17 @@ window.VanCloud = (function () {
         else { localStorage.removeItem(VK); pickVan(); }
       };
       h.parentNode.insertBefore(b, h.nextSibling);
+    }
+    var gb = document.getElementById('ds-gps-btn');
+    if (!isAdmin() && van() && !gb && b) {
+      gb = document.createElement('span');
+      gb.id = 'ds-gps-btn';
+      gb.textContent = '📍 موقعي';
+      gb.style.cssText = 'font-size:11px;padding:4px 8px;border-radius:12px;margin-right:5px;font-weight:900;cursor:pointer;background:#e0f2fe;color:#0369a1;';
+      gb.onclick = function () { sendVanGps(true); };
+      b.parentNode.insertBefore(gb, b.nextSibling);
+    } else if (gb && isAdmin()) {
+      gb.remove();
     }
     if (!b) return;
     var n = getQ().length, v = van();
