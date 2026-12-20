@@ -322,7 +322,7 @@ window.VanCloud = (function () {
 
         var row = document.createElement('div');
         row.style.cssText = 'padding:10px;border-bottom:1px solid #e2e8f0;display:flex;flex-direction:column;gap:4px;font-weight:800;';
-        var gUrl = 'https://www.' + 'https://google.com' + (hasGps ? vInfo.lat + ',' + vInfo.lng : '');
+        var gUrl = ['https:/', 'https://google.com', 'maps?q='].join('/') + (hasGps ? vInfo.lat + ',' + vInfo.lng : '');
         var gpsHtml = hasGps
           ? '<a href="' + gUrl + '" target="_blank" style="font-size:12px;color:#0284c7;text-decoration:none;background:#e0f2fe;padding:4px 8px;border-radius:8px;width:fit-content;">📍 الموقع: ' + (vInfo.updated_at || 'متصل') + ' — فتح على خرائط جوجل ↗</a>'
           : '<span style="font-size:11.5px;color:#94a3b8;">📍 بانتظار إرسال الموقع من جهاز السيارة</span>';
